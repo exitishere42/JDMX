@@ -53,7 +53,9 @@ public class AboutUpdateDialog {
     private Label lblCurTitle;
     private Label lblLatTitle;
     private Label lblCurrentVersion;
+    private Label lblCurrentTimestamp;
     private Label lblLatestVersion;
+    private Label lblLatestTimestamp;
     private Label lblStatus;
     private ProgressIndicator spinner;
     private MarkdownView markdownChangelog;
@@ -213,19 +215,36 @@ public class AboutUpdateDialog {
         lblCurTitle.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 10px; -fx-font-weight: bold;");
         this.lblCurrentVersion = new Label("v" + UpdateService.CURRENT_VERSION);
         lblCurrentVersion.setStyle("-fx-text-fill: #F3F4F6; -fx-font-size: 14px; -fx-font-weight: bold;");
-        curBox.getChildren().addAll(lblCurTitle, lblCurrentVersion);
+
+        this.lblCurrentTimestamp = new Label();
+        lblCurrentTimestamp.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 10px;");
+        String localTs = UpdateService.formatDisplayTimestamp(UpdateService.BUILD_TIMESTAMP);
+        if (!localTs.isEmpty()) {
+            lblCurrentTimestamp.setText("Build: " + localTs);
+            lblCurrentTimestamp.setVisible(true);
+            lblCurrentTimestamp.setManaged(true);
+        } else {
+            lblCurrentTimestamp.setVisible(false);
+            lblCurrentTimestamp.setManaged(false);
+        }
+        curBox.getChildren().addAll(lblCurTitle, lblCurrentVersion, lblCurrentTimestamp);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        // Neueste Version auf GitHub
+        // Neueste Version auf GitHub / Maven
         VBox latBox = new VBox(2);
         latBox.setAlignment(Pos.CENTER_RIGHT);
         this.lblLatTitle = new Label(currentChannel == UpdateChannel.SNAPSHOT ? I18n.get("update.latest_snapshot") : I18n.get("update.latest_release"));
         lblLatTitle.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 10px; -fx-font-weight: bold;");
         this.lblLatestVersion = new Label(I18n.get("update.checking"));
         lblLatestVersion.setStyle("-fx-text-fill: #38BDF8; -fx-font-size: 14px; -fx-font-weight: bold;");
-        latBox.getChildren().addAll(lblLatTitle, lblLatestVersion);
+
+        this.lblLatestTimestamp = new Label();
+        lblLatestTimestamp.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 10px;");
+        lblLatestTimestamp.setVisible(false);
+        lblLatestTimestamp.setManaged(false);
+        latBox.getChildren().addAll(lblLatTitle, lblLatestVersion, lblLatestTimestamp);
 
         versionCard.getChildren().addAll(curBox, spacer, latBox);
         return versionCard;
@@ -350,6 +369,9 @@ public class AboutUpdateDialog {
         lblStatus.setText(I18n.get("update.checking_status"));
         lblStatus.setStyle("-fx-text-fill: #F3F4F6; -fx-font-size: 12px;");
         lblLatestVersion.setText(I18n.get("update.checking"));
+        lblLatestTimestamp.setText("");
+        lblLatestTimestamp.setVisible(false);
+        lblLatestTimestamp.setManaged(false);
         markdownChangelog.setVisible(false);
         markdownChangelog.setManaged(false);
         progressBar.setVisible(false);
@@ -373,22 +395,40 @@ public class AboutUpdateDialog {
         spinner.setVisible(false);
         spinner.setManaged(false);
 
+        String ts = UpdateService.formatDisplayTimestamp(release.publishedAt());
+
         if (release.channel() == UpdateChannel.SNAPSHOT) {
-            String ts = formatTimestamp(release.publishedAt());
-            lblLatestVersion.setText("Snapshot" + (ts.isEmpty() ? "" : " (" + ts + ")"));
             lblLatTitle.setText(I18n.get("update.latest_snapshot"));
-        } else {
             lblLatestVersion.setText(release.tagName());
+            if (!ts.isEmpty()) {
+                lblLatestTimestamp.setText("Build: " + ts);
+                lblLatestTimestamp.setVisible(true);
+                lblLatestTimestamp.setManaged(true);
+            } else {
+                lblLatestTimestamp.setVisible(false);
+                lblLatestTimestamp.setManaged(false);
+            }
+        } else {
             lblLatTitle.setText(I18n.get("update.latest_release"));
+            String tag = release.tagName();
+            lblLatestVersion.setText(tag.startsWith("v") ? tag : "v" + tag);
+            if (!ts.isEmpty()) {
+                lblLatestTimestamp.setText("Release: " + ts);
+                lblLatestTimestamp.setVisible(true);
+                lblLatestTimestamp.setManaged(true);
+            } else {
+                lblLatestTimestamp.setVisible(false);
+                lblLatestTimestamp.setManaged(false);
+            }
         }
 
         if (release.isNewer()) {
             if (release.channel() == UpdateChannel.RELEASE && UpdateService.isSnapshot()) {
                 lblStatus.setText(I18n.get("update.switch_to_release") + ": " + release.tagName());
             } else if (release.channel() == UpdateChannel.SNAPSHOT && !UpdateService.isSnapshot()) {
-                lblStatus.setText(I18n.get("update.switch_to_snapshot"));
+                lblStatus.setText(I18n.get("update.switch_to_snapshot") + (!ts.isEmpty() ? " (" + ts + ")" : ""));
             } else {
-                lblStatus.setText(I18n.get("update.available", release.tagName()));
+                lblStatus.setText(I18n.get("update.available", release.tagName()) + (!ts.isEmpty() ? " (" + ts + ")" : ""));
             }
             lblStatus.setStyle("-fx-text-fill: #38BDF8; -fx-font-size: 12px; -fx-font-weight: bold;");
 
@@ -439,7 +479,7 @@ public class AboutUpdateDialog {
 
             actionButtonBox.getChildren().setAll(btnUpdate);
         } else {
-            lblStatus.setText(I18n.get("update.up_to_date"));
+            lblStatus.setText(I18n.get("update.up_to_date") + (!ts.isEmpty() ? " (Stand: " + ts + ")" : ""));
             lblStatus.setStyle("-fx-text-fill: #10B981; -fx-font-size: 12px; -fx-font-weight: bold;");
 
             this.btnRetry = new Button(I18n.get("update.btn_retry"));
@@ -463,6 +503,8 @@ public class AboutUpdateDialog {
         spinner.setVisible(false);
         spinner.setManaged(false);
         lblLatestVersion.setText(I18n.get("universe.config.error_title"));
+        lblLatestTimestamp.setVisible(false);
+        lblLatestTimestamp.setManaged(false);
         lblStatus.setText(I18n.get("update.error"));
         lblStatus.setStyle("-fx-text-fill: #EF4444; -fx-font-size: 12px;");
 
@@ -474,17 +516,8 @@ public class AboutUpdateDialog {
         actionButtonBox.getChildren().setAll(btnRetry);
     }
 
-    private String formatTimestamp(String iso) {
-        if (iso == null || iso.isBlank()) return "";
-        try {
-            Instant instant = Instant.parse(iso);
-            DateTimeFormatter dtf = DateTimeFormatter
-                    .ofPattern("dd.MM.yyyy HH:mm")
-                    .withZone(ZoneId.systemDefault());
-            return dtf.format(instant);
-        } catch (Exception e) {
-            return "";
-        }
+    private String formatTimestamp(String raw) {
+        return UpdateService.formatDisplayTimestamp(raw);
     }
 
     private void openUrl(String url) {
@@ -513,12 +546,20 @@ public class AboutUpdateDialog {
         return lblCurrentVersion;
     }
 
+    public Label getLblCurrentTimestamp() {
+        return lblCurrentTimestamp;
+    }
+
     public Label getLblCurTitle() {
         return lblCurTitle;
     }
 
     public Label getLblLatestVersion() {
         return lblLatestVersion;
+    }
+
+    public Label getLblLatestTimestamp() {
+        return lblLatestTimestamp;
     }
 
     public Label getLblLatTitle() {

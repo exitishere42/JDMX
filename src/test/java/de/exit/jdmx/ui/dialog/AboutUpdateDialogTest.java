@@ -40,6 +40,8 @@ class AboutUpdateDialogTest {
         assertThat(view).isNotNull();
         assertThat(view.getStyleClass()).contains("settings-dialog-card");
         assertThat(dialog.getLblCurrentVersion().getText()).contains(UpdateService.CURRENT_VERSION);
+        assertThat(dialog.getLblCurrentTimestamp()).isNotNull();
+        assertThat(dialog.getLblLatestTimestamp()).isNotNull();
         assertThat(dialog.getBtnClose()).isNotNull();
         assertThat(dialog.getMarkdownChangelog()).isNotNull();
     }

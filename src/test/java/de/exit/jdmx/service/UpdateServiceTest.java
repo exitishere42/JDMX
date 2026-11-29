@@ -86,6 +86,61 @@ class UpdateServiceTest {
     }
 
     @Test
+    @DisplayName("Sollte Maven-spezifische Zeitstempel (lastUpdated & snapshot) korrekt parsen und vergleichen")
+    void shouldParseMavenTimestampsAndCompareSnapshots() {
+        // Maven lastUpdated Format: yyyyMMddHHmmss (z. B. 20261129151500)
+        String mavenRemoteTimestamp = "20261129151500";
+        // Lokaler ISO-8601 Zeitstempel aus version.properties (z. B. 2026-11-29T15:00:00Z)
+        String localTimestamp = "2026-11-29T15:00:00Z";
+
+        // Remote Maven Snapshot ist 15 Minuten neuer als lokal -> true
+        assertThat(UpdateService.isSnapshotNewer(mavenRemoteTimestamp, localTimestamp, "0.38.0-SNAPSHOT")).isTrue();
+
+        // Remote Maven Snapshot mit Punkt-Format: yyyyMMdd.HHmmss (z. B. 20261129.151500)
+        String mavenSnapshotTimestamp = "20261129.151500";
+        assertThat(UpdateService.isSnapshotNewer(mavenSnapshotTimestamp, localTimestamp, "0.38.0-SNAPSHOT")).isTrue();
+
+        // Remote Maven Snapshot ist älter als lokal -> false
+        String olderMavenTimestamp = "20261129144500";
+        assertThat(UpdateService.isSnapshotNewer(olderMavenTimestamp, localTimestamp, "0.38.0-SNAPSHOT")).isFalse();
+
+        // Remote Snapshot ist exakt oder quasi derselbe Build (30s Unterschied) -> false
+        String sameBuildMavenTimestamp = "20261129150030";
+        assertThat(UpdateService.isSnapshotNewer(sameBuildMavenTimestamp, localTimestamp, "0.38.0-SNAPSHOT")).isFalse();
+    }
+
+    @Test
+    @DisplayName("Sollte parseTimestamp und formatDisplayTimestamp fuer alle Formate unterstuetzen")
+    void shouldParseAndFormatVariousTimestampFormats() {
+        // ISO-8601 UTC
+        java.time.Instant isoInstant = UpdateService.parseTimestamp("2026-11-29T15:04:56Z");
+        assertThat(isoInstant).isNotNull();
+
+        // Maven lastUpdated (14 Ziffern UTC)
+        java.time.Instant mavenLastUpdated = UpdateService.parseTimestamp("20261129150456");
+        assertThat(mavenLastUpdated).isEqualTo(isoInstant);
+
+        // Maven Snapshot Timestamp (yyyyMMdd.HHmmss UTC)
+        java.time.Instant mavenSnapshot = UpdateService.parseTimestamp("20261129.150456");
+        assertThat(mavenSnapshot).isEqualTo(isoInstant);
+
+        // Ungültig oder leer
+        assertThat(UpdateService.parseTimestamp(null)).isNull();
+        assertThat(UpdateService.parseTimestamp("")).isNull();
+        assertThat(UpdateService.parseTimestamp("invalid-timestamp")).isNull();
+
+        // Formatierung in lesbaren Anzeigetext
+        String displayFromIso = UpdateService.formatDisplayTimestamp("2026-11-29T15:04:56Z");
+        String displayFromMaven = UpdateService.formatDisplayTimestamp("20261129150456");
+        assertThat(displayFromIso).isNotEmpty();
+        assertThat(displayFromIso).isEqualTo(displayFromMaven);
+        assertThat(displayFromIso).matches("^\\d{2}\\.\\d{2}\\.\\d{4}, \\d{2}:\\d{2}$");
+
+        assertThat(UpdateService.formatDisplayTimestamp(null)).isEmpty();
+        assertThat(UpdateService.formatDisplayTimestamp("")).isEmpty();
+    }
+
+    @Test
     @DisplayName("Sollte Release-Wechsel aus einem Snapshot als verfügbar einstufen")
     void shouldAllowSwitchingFromSnapshotToRelease() {
         // Wer auf Snapshot ist, bekommt stabile Releases als Wechselmöglichkeit angeboten

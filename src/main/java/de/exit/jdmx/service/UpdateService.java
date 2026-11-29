@@ -16,6 +16,9 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.logging.Level;
@@ -40,6 +43,75 @@ public class UpdateService {
 
     /** Build-Zeitstempel (dynamisch ermittelt aus version.properties). */
     public static final String BUILD_TIMESTAMP = resolveBuildTimestamp();
+
+    private static final DateTimeFormatter MAVEN_LAST_UPDATED_FORMAT =
+            DateTimeFormatter.ofPattern("yyyyMMddHHmmss").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter MAVEN_SNAPSHOT_FORMAT =
+            DateTimeFormatter.ofPattern("yyyyMMdd.HHmmss").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter STANDARD_DATE_TIME_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter DISPLAY_DATE_TIME_FORMAT =
+            DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm").withZone(ZoneId.systemDefault());
+
+    /**
+     * Parst verschiedene Datums- und Zeitstempelformate (ISO-8601, Maven lastUpdated, Maven snapshot timestamp)
+     * in ein standardisiertes {@link Instant}.
+     *
+     * @param raw Roher Zeitstempel-String
+     * @return {@link Instant} oder {@code null}, wenn der Zeitstempel ungültig oder leer ist
+     */
+    public static Instant parseTimestamp(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        // 1. Maven lastUpdated (14 Ziffern, z. B. 20261129150456)
+        if (trimmed.matches("^\\d{14}$")) {
+            try {
+                return Instant.from(MAVEN_LAST_UPDATED_FORMAT.parse(trimmed));
+            } catch (Exception ignored) {
+            }
+        }
+        // 2. Maven Snapshot Timestamp (z. B. 20261129.150456)
+        if (trimmed.matches("^\\d{8}\\.\\d{6}$")) {
+            try {
+                return Instant.from(MAVEN_SNAPSHOT_FORMAT.parse(trimmed));
+            } catch (Exception ignored) {
+            }
+        }
+        // 3. ISO-8601 (z. B. 2026-11-29T15:04:56Z)
+        try {
+            return Instant.parse(trimmed);
+        } catch (Exception ignored) {
+        }
+        // 4. Standard Date-Time (yyyy-MM-dd HH:mm:ss)
+        if (trimmed.contains(" ") && trimmed.length() >= 19) {
+            try {
+                return Instant.from(STANDARD_DATE_TIME_FORMAT.parse(trimmed.substring(0, 19)));
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Formatiert einen beliebigen Zeitstempel (ISO-8601, Maven lastUpdated, etc.)
+     * in ein gut lesbares Anzeigeformat ("dd.MM.yyyy, HH:mm").
+     *
+     * @param raw Roher Zeitstempel-String
+     * @return Formatierter String oder leerer String bei ungültiger Eingabe
+     */
+    public static String formatDisplayTimestamp(String raw) {
+        Instant instant = parseTimestamp(raw);
+        if (instant == null) {
+            return "";
+        }
+        try {
+            return DISPLAY_DATE_TIME_FORMAT.format(instant);
+        } catch (Exception e) {
+            return "";
+        }
+    }
 
     /**
      * Ermittelt den Build-Zeitstempel aus der gefilterten version.properties-Ressource.
@@ -266,7 +338,37 @@ public class UpdateService {
                 if (artResponse.statusCode() == 200 && artResponse.body() != null && !artResponse.body().isBlank()) {
                     MavenMetadataParser.ReleaseMetadata artMeta = MavenMetadataParser.parseReleaseMetadata(artResponse.body());
                     if (artMeta != null && artMeta.versions() != null && !artMeta.versions().isEmpty()) {
-                        targetSnapshotBaseVersion = artMeta.versions().get(artMeta.versions().size() - 1);
+                        if (artMeta.versions().size() == 1) {
+                            targetSnapshotBaseVersion = artMeta.versions().get(0);
+                        } else {
+                            // Bei mehreren Snapshot-Versionen diejenige mit dem neuesten Zeitstempel ermitteln
+                            String newestVersion = artMeta.versions().get(artMeta.versions().size() - 1);
+                            Instant newestInstant = Instant.MIN;
+                            for (String v : artMeta.versions()) {
+                                try {
+                                    String vMetaUrl = MAVEN_SNAPSHOTS_URL + "/" + groupPath + "/" + MAVEN_ARTIFACT_ID + "/" + v + "/maven-metadata.xml";
+                                    HttpRequest vReq = HttpRequest.newBuilder()
+                                            .uri(URI.create(vMetaUrl))
+                                            .timeout(Duration.ofSeconds(4))
+                                            .header("User-Agent", "jdmx-updater/" + CURRENT_VERSION)
+                                            .GET()
+                                            .build();
+                                    HttpResponse<String> vRes = client.send(vReq, HttpResponse.BodyHandlers.ofString());
+                                    if (vRes.statusCode() == 200 && vRes.body() != null) {
+                                        MavenMetadataParser.SnapshotMetadata sm = MavenMetadataParser.parseSnapshotMetadata(vRes.body());
+                                        if (sm != null && sm.lastUpdated() != null) {
+                                            Instant ts = parseTimestamp(sm.lastUpdated());
+                                            if (ts != null && ts.isAfter(newestInstant)) {
+                                                newestInstant = ts;
+                                                newestVersion = v;
+                                            }
+                                        }
+                                    }
+                                } catch (Exception ignored) {
+                                }
+                            }
+                            targetSnapshotBaseVersion = newestVersion;
+                        }
                     }
                 }
             } catch (Exception e) {
@@ -289,7 +391,7 @@ public class UpdateService {
                     MavenMetadataParser.SnapshotMetadata meta = MavenMetadataParser.parseSnapshotMetadata(response.body());
                     if (meta != null && meta.allClassifierValue() != null && !meta.allClassifierValue().isBlank()) {
                         String snapVal = meta.allClassifierValue();
-                        boolean isNewer = isSnapshotNewer(meta.lastUpdated(), BUILD_TIMESTAMP, CURRENT_VERSION);
+                        boolean isNewer = isSnapshotNewer(meta.lastUpdated(), BUILD_TIMESTAMP, meta.baseVersion(), CURRENT_VERSION);
                         String jarUrl = MavenMetadataParser.buildSnapshotJarUrl(MAVEN_SNAPSHOTS_URL, MAVEN_GROUP_ID, MAVEN_ARTIFACT_ID, meta.baseVersion(), snapVal);
                         String jarName = MAVEN_ARTIFACT_ID + "-" + snapVal + "-all.jar";
 
@@ -448,31 +550,51 @@ public class UpdateService {
 
     /**
      * Prüft, ob ein Remote-Snapshot neuer ist als die installierte Version.
+     * <p>
+     * Vergleicht primär die Build-Zeitstempel: Liegt der Remote-Zeitstempel mehr als 60 Sekunden
+     * nach dem lokalen Build-Zeitstempel, wird der Snapshot als neu eingestuft.
+     * </p>
      *
-     * @param publishedAt    Veröffentlichungszeitpunkt auf GitHub (ISO-8601)
-     * @param localTimestamp Lokaler Build-Zeitstempel (ISO-8601)
+     * @param publishedAt    Veröffentlichungszeitpunkt (ISO-8601 oder Maven lastUpdated)
+     * @param localTimestamp Lokaler Build-Zeitstempel (ISO-8601 oder Maven Format)
      * @param currentVersion Aktuell installierte Version
      * @return True, wenn ein Wechsel auf den Snapshot empfohlen wird
      */
     public static boolean isSnapshotNewer(String publishedAt, String localTimestamp, String currentVersion) {
+        return isSnapshotNewer(publishedAt, localTimestamp, null, currentVersion);
+    }
+
+    /**
+     * Prüft, ob ein Remote-Snapshot neuer ist als die installierte Version.
+     *
+     * @param publishedAt    Veröffentlichungszeitpunkt (ISO-8601 oder Maven lastUpdated)
+     * @param localTimestamp Lokaler Build-Zeitstempel (ISO-8601 oder Maven Format)
+     * @param remoteVersion  Optionale Versionsbezeichnung des Remote-Snapshots (z. B. "0.38.0-SNAPSHOT")
+     * @param currentVersion Aktuell installierte Version
+     * @return True, wenn ein Wechsel auf den Snapshot empfohlen wird
+     */
+    public static boolean isSnapshotNewer(String publishedAt, String localTimestamp, String remoteVersion, String currentVersion) {
         if (currentVersion != null && !currentVersion.toUpperCase().contains("SNAPSHOT")) {
             // Wer ein stabiles Release installiert hat und den Snapshot-Kanal prüft,
             // soll den Snapshot immer als Update/Wechsel installieren können.
             return true;
         }
 
-        if (publishedAt == null || publishedAt.isBlank() || localTimestamp == null || localTimestamp.isBlank()) {
-            return false;
+        // SemVer-Vergleich, falls Remote-Basisversion höher ist
+        if (remoteVersion != null && isVersionNewer(remoteVersion, currentVersion)) {
+            return true;
         }
 
-        try {
-            Instant remoteTime = Instant.parse(publishedAt);
-            Instant localTime = Instant.parse(localTimestamp);
+        Instant remoteTime = parseTimestamp(publishedAt);
+        Instant localTime = parseTimestamp(localTimestamp);
+
+        if (remoteTime != null && localTime != null) {
             long secondsDiff = Duration.between(localTime, remoteTime).toSeconds();
-            return secondsDiff > 300;
-        } catch (Exception e) {
-            return false;
+            // Wenn der Remote-Build mehr als 60 Sekunden nach dem lokalen liegt, ist es ein neueres Snapshot-Update
+            return secondsDiff > 60;
         }
+
+        return false;
     }
 
     /**
