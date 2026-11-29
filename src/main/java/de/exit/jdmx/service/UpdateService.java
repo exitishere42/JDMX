@@ -220,11 +220,14 @@ public class UpdateService {
                         boolean isNewer = isReleaseNewer(relVer, CURRENT_VERSION);
                         String jarUrl = MavenMetadataParser.buildReleaseJarUrl(MAVEN_RELEASES_URL, MAVEN_GROUP_ID, MAVEN_ARTIFACT_ID, relVer);
                         String jarName = MAVEN_ARTIFACT_ID + "-" + relVer + "-all.jar";
+                        String changelogUrl = MavenMetadataParser.buildReleaseChangelogUrl(MAVEN_RELEASES_URL, MAVEN_GROUP_ID, MAVEN_ARTIFACT_ID, relVer);
+                        String changelog = fetchChangelog(client, changelogUrl);
+                        String body = !changelog.isBlank() ? changelog : "Offizielles Release über maven.root1.de";
 
                         return new ReleaseInfo(
                                 relVer,
                                 "JDMX v" + relVer,
-                                "Offizielles Release über maven.root1.de",
+                                body,
                                 MAVEN_RELEASES_URL,
                                 isNewer,
                                 jarUrl,
@@ -290,10 +293,19 @@ public class UpdateService {
                         String jarUrl = MavenMetadataParser.buildSnapshotJarUrl(MAVEN_SNAPSHOTS_URL, MAVEN_GROUP_ID, MAVEN_ARTIFACT_ID, meta.baseVersion(), snapVal);
                         String jarName = MAVEN_ARTIFACT_ID + "-" + snapVal + "-all.jar";
 
+                        String changelogVal = (meta.changelogClassifierValue() != null && !meta.changelogClassifierValue().isBlank())
+                                ? meta.changelogClassifierValue()
+                                : snapVal;
+                        String changelogUrl = MavenMetadataParser.buildSnapshotChangelogUrl(MAVEN_SNAPSHOTS_URL, MAVEN_GROUP_ID, MAVEN_ARTIFACT_ID, meta.baseVersion(), changelogVal);
+                        String changelog = fetchChangelog(client, changelogUrl);
+                        String body = !changelog.isBlank()
+                                ? changelog
+                                : "Entwicklungs-Snapshot über maven.root1.de (Build: " + meta.buildNumber() + ")";
+
                         return new ReleaseInfo(
                                 meta.baseVersion(),
                                 "JDMX " + meta.baseVersion() + " (Snapshot)",
-                                "Entwicklungs-Snapshot über maven.root1.de (Build: " + meta.buildNumber() + ")",
+                                body,
                                 MAVEN_SNAPSHOTS_URL,
                                 isNewer,
                                 jarUrl,
@@ -312,6 +324,35 @@ public class UpdateService {
             }
         }
         return null;
+    }
+
+    /**
+     * Lädt den Markdown-Changelog für ein Release oder Snapshot herunter.
+     *
+     * @param client       HTTP-Client
+     * @param changelogUrl Download-URL der changelog.md
+     * @return Geladener Markdown-Text oder leerer String bei Fehler
+     */
+    public static String fetchChangelog(HttpClient client, String changelogUrl) {
+        if (client == null || changelogUrl == null || changelogUrl.isBlank()) {
+            return "";
+        }
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(changelogUrl))
+                    .timeout(Duration.ofSeconds(4))
+                    .header("User-Agent", "jdmx-updater/" + CURRENT_VERSION)
+                    .GET()
+                    .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200 && response.body() != null && !response.body().isBlank()) {
+                return response.body().trim();
+            }
+        } catch (Exception e) {
+            LOGGER.log(Level.FINE, "Konnte Remote-Changelog nicht laden: " + e.getMessage());
+        }
+        return "";
     }
 
     /**

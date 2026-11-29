@@ -52,6 +52,12 @@ class MavenMetadataParserTest {
                     <updated>20261129141500</updated>
                   </snapshotVersion>
                   <snapshotVersion>
+                    <classifier>changelog</classifier>
+                    <extension>md</extension>
+                    <value>0.37.0-20261129.141500-1</value>
+                    <updated>20261129141500</updated>
+                  </snapshotVersion>
+                  <snapshotVersion>
                     <extension>jar</extension>
                     <value>0.37.0-20261129.141500-1</value>
                     <updated>20261129141500</updated>
@@ -87,6 +93,7 @@ class MavenMetadataParserTest {
         assertThat(meta.timestamp()).isEqualTo("20261129.141500");
         assertThat(meta.buildNumber()).isEqualTo(1);
         assertThat(meta.allClassifierValue()).isEqualTo("0.37.0-20261129.141500-1");
+        assertThat(meta.changelogClassifierValue()).isEqualTo("0.37.0-20261129.141500-1");
         assertThat(meta.lastUpdated()).isEqualTo("20261129141500");
     }
 
@@ -122,9 +129,15 @@ class MavenMetadataParserTest {
         String releaseJarUrl = MavenMetadataParser.buildReleaseJarUrl(repoUrl, "de.exit", "jdmx", "0.37.0");
         assertThat(releaseJarUrl).isEqualTo("https://maven.root1.de/releases/de/exit/jdmx/0.37.0/jdmx-0.37.0-all.jar");
 
+        String releaseChangelogUrl = MavenMetadataParser.buildReleaseChangelogUrl(repoUrl, "de.exit", "jdmx", "0.37.0");
+        assertThat(releaseChangelogUrl).isEqualTo("https://maven.root1.de/releases/de/exit/jdmx/0.37.0/jdmx-0.37.0-changelog.md");
+
         String snapshotRepoUrl = "https://maven.root1.de/snapshots";
         String snapshotJarUrl = MavenMetadataParser.buildSnapshotJarUrl(snapshotRepoUrl, "de.exit", "jdmx", "0.37.0-SNAPSHOT", "0.37.0-20261129.141500-1");
         assertThat(snapshotJarUrl).isEqualTo("https://maven.root1.de/snapshots/de/exit/jdmx/0.37.0-SNAPSHOT/jdmx-0.37.0-20261129.141500-1-all.jar");
+
+        String snapshotChangelogUrl = MavenMetadataParser.buildSnapshotChangelogUrl(snapshotRepoUrl, "de.exit", "jdmx", "0.37.0-SNAPSHOT", "0.37.0-20261129.141500-1");
+        assertThat(snapshotChangelogUrl).isEqualTo("https://maven.root1.de/snapshots/de/exit/jdmx/0.37.0-SNAPSHOT/jdmx-0.37.0-20261129.141500-1-changelog.md");
     }
 
     @Test

@@ -447,6 +447,12 @@ public class AboutUpdateDialog {
             btnRetry.setGraphic(new LucideIcon("refresh-cw", 13, Color.web("#9CA3AF")));
             btnRetry.setOnAction(e -> checkForUpdates());
 
+            if (release.body() != null && !release.body().isBlank()) {
+                markdownChangelog.setMarkdown(release.body());
+                markdownChangelog.setVisible(true);
+                markdownChangelog.setManaged(true);
+            }
+
             actionButtonBox.getChildren().setAll(btnRetry);
         }
     }

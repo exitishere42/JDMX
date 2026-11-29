@@ -54,13 +54,14 @@ public final class MavenMetadataParser {
     /**
      * Repräsentiert geparste Maven-Snapshot-Metadaten.
      *
-     * @param groupId            Die Maven-Gruppe (z. B. "de.exit")
-     * @param artifactId         Die Artefakt-ID (z. B. "jdmx")
-     * @param baseVersion        Die Basis-Version (z. B. "0.37.0-SNAPSHOT")
-     * @param timestamp          Der Snapshot-Zeitstempel (z. B. "20261129.141500")
-     * @param buildNumber        Die Build-Nummer des Snapshots
-     * @param allClassifierValue Der konkrete Versions-String für das Fat-JAR (z. B. "0.37.0-20261129.141500-1")
-     * @param lastUpdated        Zeitstempel der letzten Aktualisierung
+     * @param groupId                  Die Maven-Gruppe (z. B. "de.exit")
+     * @param artifactId               Die Artefakt-ID (z. B. "jdmx")
+     * @param baseVersion              Die Basis-Version (z. B. "0.37.0-SNAPSHOT")
+     * @param timestamp                Der Snapshot-Zeitstempel (z. B. "20261129.141500")
+     * @param buildNumber              Die Build-Nummer des Snapshots
+     * @param allClassifierValue       Der konkrete Versions-String für das Fat-JAR (z. B. "0.37.0-20261129.141500-1")
+     * @param changelogClassifierValue Der konkrete Versions-String für die changelog.md (oder Fallback auf allClassifierValue)
+     * @param lastUpdated              Zeitstempel der letzten Aktualisierung
      */
     public record SnapshotMetadata(
             String groupId,
@@ -69,6 +70,7 @@ public final class MavenMetadataParser {
             String timestamp,
             int buildNumber,
             String allClassifierValue,
+            String changelogClassifierValue,
             String lastUpdated
     ) {
     }
@@ -167,6 +169,7 @@ public final class MavenMetadataParser {
             }
 
             String allClassifierValue = null;
+            String changelogClassifierValue = null;
             Element snapshotVersionsElem = getDirectChild(versioning, "snapshotVersions");
             if (snapshotVersionsElem != null) {
                 NodeList svNodes = snapshotVersionsElem.getElementsByTagName("snapshotVersion");
@@ -178,10 +181,11 @@ public final class MavenMetadataParser {
                         if ("jar".equalsIgnoreCase(ext)) {
                             if ("all".equalsIgnoreCase(classifier)) {
                                 allClassifierValue = val;
-                                break;
                             } else if (allClassifierValue == null && (classifier == null || classifier.isBlank())) {
                                 allClassifierValue = val;
                             }
+                        } else if ("md".equalsIgnoreCase(ext) && "changelog".equalsIgnoreCase(classifier)) {
+                            changelogClassifierValue = val;
                         }
                     }
                 }
@@ -192,6 +196,10 @@ public final class MavenMetadataParser {
                 allClassifierValue = baseNum + "-" + timestamp + "-" + buildNumber;
             }
 
+            if (changelogClassifierValue == null) {
+                changelogClassifierValue = allClassifierValue;
+            }
+
             return new SnapshotMetadata(
                     groupId,
                     artifactId,
@@ -199,6 +207,7 @@ public final class MavenMetadataParser {
                     timestamp,
                     buildNumber,
                     allClassifierValue,
+                    changelogClassifierValue,
                     lastUpdated
             );
         } catch (Exception e) {
@@ -223,6 +232,21 @@ public final class MavenMetadataParser {
     }
 
     /**
+     * Baut die standardmäßige Download-URL für das Release-Changelog (`-changelog.md`).
+     *
+     * @param repoBaseUrl Basis-URL des Release-Repositories (z. B. "https://maven.root1.de/releases")
+     * @param groupId     Maven Group-ID (z. B. "de.exit")
+     * @param artifactId  Maven Artefakt-ID (z. B. "jdmx")
+     * @param version     Release-Version (z. B. "0.37.0")
+     * @return Vollständige HTTPS-Download-URL für changelog.md
+     */
+    public static String buildReleaseChangelogUrl(String repoBaseUrl, String groupId, String artifactId, String version) {
+        String cleanBase = repoBaseUrl.endsWith("/") ? repoBaseUrl.substring(0, repoBaseUrl.length() - 1) : repoBaseUrl;
+        String groupPath = groupId.replace('.', '/');
+        return cleanBase + "/" + groupPath + "/" + artifactId + "/" + version + "/" + artifactId + "-" + version + "-changelog.md";
+    }
+
+    /**
      * Baut die standardmäßige Download-URL für ein Snapshot Fat-JAR (`-all.jar`).
      *
      * @param repoBaseUrl    Basis-URL des Snapshot-Repositories (z. B. "https://maven.root1.de/snapshots")
@@ -236,6 +260,22 @@ public final class MavenMetadataParser {
         String cleanBase = repoBaseUrl.endsWith("/") ? repoBaseUrl.substring(0, repoBaseUrl.length() - 1) : repoBaseUrl;
         String groupPath = groupId.replace('.', '/');
         return cleanBase + "/" + groupPath + "/" + artifactId + "/" + baseVersion + "/" + artifactId + "-" + snapshotVersion + "-all.jar";
+    }
+
+    /**
+     * Baut die standardmäßige Download-URL für das Snapshot-Changelog (`-changelog.md`).
+     *
+     * @param repoBaseUrl     Basis-URL des Snapshot-Repositories (z. B. "https://maven.root1.de/snapshots")
+     * @param groupId         Maven Group-ID (z. B. "de.exit")
+     * @param artifactId      Maven Artefakt-ID (z. B. "jdmx")
+     * @param baseVersion     Basis-Version (z. B. "0.37.0-SNAPSHOT")
+     * @param snapshotVersion Konkreter Snapshot-Versionswert (z. B. "0.37.0-20261129.141500-1")
+     * @return Vollständige HTTPS-Download-URL für changelog.md
+     */
+    public static String buildSnapshotChangelogUrl(String repoBaseUrl, String groupId, String artifactId, String baseVersion, String snapshotVersion) {
+        String cleanBase = repoBaseUrl.endsWith("/") ? repoBaseUrl.substring(0, repoBaseUrl.length() - 1) : repoBaseUrl;
+        String groupPath = groupId.replace('.', '/');
+        return cleanBase + "/" + groupPath + "/" + artifactId + "/" + baseVersion + "/" + artifactId + "-" + snapshotVersion + "-changelog.md";
     }
 
     private static Document parseXmlSafely(String xml) throws Exception {
