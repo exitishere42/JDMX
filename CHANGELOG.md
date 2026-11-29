@@ -6,9 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [0.38.0-SNAPSHOT] - 2026-11-29
+## [0.38.0] - 2026-11-29
 
 ### Added
+- **Timestamp-Based Update Resolution**: Enhanced updater logic to evaluate exact build and publish timestamps, ensuring instantaneous detection of continuous builds even within identical version intervals.
+- **In-App Build Timestamp Indicators**: Explicit display of compilation and distribution timestamps for both installed and remote builds in the update dialog.
 - **Maven Artifact Changelog Distribution**: Automated publishing and deployment of `changelog.md` as an attached Maven artifact to `maven.root1.de`.
 - **In-App Changelog Viewer**: Dynamic fetching and native Markdown rendering of release and development snapshot notes directly within the JDMX update dialog.
 - **Enhanced Snapshot Resolution**: Dynamic querying of artifact-level metadata on `maven.root1.de/snapshots` to automatically discover the latest snapshot cycles.
