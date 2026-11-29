@@ -88,7 +88,16 @@ download_file() {
 }
 
 echo "[*] Lade Programmdateien und Logo herunter..."
-download_file "$RELEASE_BASE_URL/$JAR_NAME" "$INSTALL_DIR/$JAR_NAME"
+download_file "$RELEASE_BASE_URL/$JAR_NAME" "$INSTALL_DIR/$JAR_NAME" || {
+    echo "[!] Fallback auf maven.root1.de..."
+    META_XML=$(curl -fsSL "https://maven.root1.de/releases/de/exit/jdmx/maven-metadata.xml" 2>/dev/null || true)
+    REL_VER=$(echo "$META_XML" | grep -o '<release>[^<]*</release>' | sed -e 's/<[^>]*>//g' | head -n 1 || true)
+    if [ -n "$REL_VER" ]; then
+        download_file "https://maven.root1.de/releases/de/exit/jdmx/$REL_VER/jdmx-$REL_VER-all.jar" "$INSTALL_DIR/jdmx-$REL_VER-all.jar"
+        JAR_NAME="jdmx-$REL_VER-all.jar"
+    fi
+}
+cp -f "$INSTALL_DIR/$JAR_NAME" "$INSTALL_DIR/jdmx.jar" 2>/dev/null || true
 download_file "$RELEASE_BASE_URL/$APPIMAGE_NAME" "$INSTALL_DIR/$APPIMAGE_NAME" || true
 download_file "$RAW_BASE_URL/jdmx.png" "$INSTALL_DIR/jdmx.png"
 download_file "$RAW_BASE_URL/jdmx.svg" "$INSTALL_DIR/jdmx.svg"

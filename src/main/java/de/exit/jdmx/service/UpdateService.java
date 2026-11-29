@@ -33,7 +33,7 @@ public class UpdateService {
     private static final Logger LOGGER = Logger.getLogger(UpdateService.class.getName());
 
     /** Feste Fallback-Version für Entwicklungsumgebungen. */
-    public static final String FALLBACK_VERSION = "0.37.0-SNAPSHOT";
+    public static final String FALLBACK_VERSION = "0.37.0";
 
     /** Aktuelle Anwendungsversion (dynamisch ermittelt aus version.properties). */
     public static final String CURRENT_VERSION = resolveCurrentVersion();
@@ -112,6 +112,18 @@ public class UpdateService {
     /** Web-URL des Repositories. */
     public static final String REPO_URL = "https://github.com/" + GITHUB_REPO;
 
+    /** Basis-URL des Maven-Release-Repositories. */
+    public static final String MAVEN_RELEASES_URL = "https://maven.root1.de/releases";
+
+    /** Basis-URL des Maven-Snapshot-Repositories. */
+    public static final String MAVEN_SNAPSHOTS_URL = "https://maven.root1.de/snapshots";
+
+    /** Maven Group-ID von JDMX. */
+    public static final String MAVEN_GROUP_ID = "de.exit";
+
+    /** Maven Artefakt-ID von JDMX. */
+    public static final String MAVEN_ARTIFACT_ID = "jdmx";
+
     /**
      * Datenmodell für Versions- und Release-Informationen von GitHub.
      */
@@ -148,98 +160,224 @@ public class UpdateService {
     }
 
     /**
-     * Prüft asynchron ein Release oder Snapshot auf GitHub für den angegebenen Kanal.
+     * Prüft asynchron ein Release oder Snapshot für den angegebenen Kanal.
+     * <p>
+     * Fragt primär das Maven-Repository {@code maven.root1.de} ab. Schlägt dies fehl
+     * oder sind noch keine Metadaten vorhanden, erfolgt ein nahtloser Fallback auf die GitHub API.
+     * </p>
      *
      * @param channel Der abzufragende Update-Kanal (RELEASE oder SNAPSHOT)
      * @return CompletableFuture mit den Release-Informationen
      */
     public static CompletableFuture<ReleaseInfo> checkLatestRelease(UpdateChannel channel) {
         final UpdateChannel targetChannel = channel != null ? channel : UpdateChannel.RELEASE;
-        final String endpoint = targetChannel == UpdateChannel.SNAPSHOT ? SNAPSHOT_API_URL : API_URL;
 
         return CompletableFuture.supplyAsync(() -> {
             try {
-                HttpClient client = HttpClient.newBuilder()
-                        .connectTimeout(Duration.ofSeconds(6))
-                        .followRedirects(HttpClient.Redirect.NORMAL)
-                        .build();
+                ReleaseInfo mavenInfo = checkMavenRepository(targetChannel);
+                if (mavenInfo != null) {
+                    LOGGER.info("Update-Informationen erfolgreich vom Maven-Repository (" + targetChannel + ") bezogen: " + mavenInfo.tagName());
+                    return mavenInfo;
+                }
+            } catch (Exception e) {
+                LOGGER.log(Level.FINE, "Maven-Repository Update-Abfrage nicht erfolgreich (" + targetChannel + "): " + e.getMessage());
+            }
 
+            // Fallback auf GitHub Releases API
+            return checkGitHubRelease(targetChannel);
+        });
+    }
+
+    /**
+     * Fragt das Maven-Repository auf maven.root1.de nach neuen Versionen ab.
+     *
+     * @param targetChannel Der Update-Kanal (RELEASE oder SNAPSHOT)
+     * @return {@link ReleaseInfo} oder {@code null}, wenn keine Metadaten auf dem Server existieren
+     */
+    public static ReleaseInfo checkMavenRepository(UpdateChannel targetChannel) {
+        HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(4))
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build();
+
+        String groupPath = MAVEN_GROUP_ID.replace('.', '/');
+
+        if (targetChannel == UpdateChannel.RELEASE) {
+            String metadataUrl = MAVEN_RELEASES_URL + "/" + groupPath + "/" + MAVEN_ARTIFACT_ID + "/maven-metadata.xml";
+            try {
                 HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create(endpoint))
-                        .timeout(Duration.ofSeconds(10))
+                        .uri(URI.create(metadataUrl))
+                        .timeout(Duration.ofSeconds(6))
                         .header("User-Agent", "jdmx-updater/" + CURRENT_VERSION)
-                        .header("Accept", "application/vnd.github.v3+json")
                         .GET()
                         .build();
 
                 HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-                if (response.statusCode() != 200) {
-                    throw new IllegalStateException("GitHub API Fehler (" + targetChannel + "): HTTP " + response.statusCode());
-                }
+                if (response.statusCode() == 200 && response.body() != null && !response.body().isBlank()) {
+                    MavenMetadataParser.ReleaseMetadata meta = MavenMetadataParser.parseReleaseMetadata(response.body());
+                    if (meta != null && meta.releaseVersion() != null && !meta.releaseVersion().isBlank()) {
+                        String relVer = meta.releaseVersion();
+                        boolean isNewer = isReleaseNewer(relVer, CURRENT_VERSION);
+                        String jarUrl = MavenMetadataParser.buildReleaseJarUrl(MAVEN_RELEASES_URL, MAVEN_GROUP_ID, MAVEN_ARTIFACT_ID, relVer);
+                        String jarName = MAVEN_ARTIFACT_ID + "-" + relVer + "-all.jar";
 
-                ObjectMapper mapper = new ObjectMapper();
-                JsonNode root = mapper.readTree(response.body());
-
-                String tagName = root.path("tag_name").asText("");
-                String name = root.path("name").asText(tagName);
-                String body = root.path("body").asText("");
-                String htmlUrl = root.path("html_url").asText(REPO_URL);
-                String publishedAt = root.path("published_at").asText("");
-
-                String jarUrl = null;
-                String jarName = null;
-                long jarSize = 0;
-
-                String appImageUrl = null;
-                String appImageName = null;
-                long appImageSize = 0;
-
-                JsonNode assets = root.path("assets");
-                if (assets.isArray()) {
-                    for (JsonNode asset : assets) {
-                        String aName = asset.path("name").asText("");
-                        String aUrl = asset.path("browser_download_url").asText("");
-                        long aSize = asset.path("size").asLong(0);
-
-                        if (aName.endsWith("-all.jar") || (aName.endsWith(".jar") && !aName.contains("javadoc") && !aName.contains("sources"))) {
-                            jarUrl = aUrl;
-                            jarName = aName;
-                            jarSize = aSize;
-                        } else if (aName.endsWith(".AppImage")) {
-                            appImageUrl = aUrl;
-                            appImageName = aName;
-                            appImageSize = aSize;
-                        }
+                        return new ReleaseInfo(
+                                relVer,
+                                "JDMX v" + relVer,
+                                "Offizielles Release über maven.root1.de",
+                                MAVEN_RELEASES_URL,
+                                isNewer,
+                                jarUrl,
+                                jarName,
+                                0,
+                                null,
+                                null,
+                                0,
+                                meta.lastUpdated(),
+                                UpdateChannel.RELEASE
+                        );
                     }
                 }
-
-                boolean isNewer;
-                if (targetChannel == UpdateChannel.SNAPSHOT) {
-                    isNewer = isSnapshotNewer(publishedAt, BUILD_TIMESTAMP, CURRENT_VERSION);
-                } else {
-                    isNewer = isReleaseNewer(tagName, CURRENT_VERSION);
-                }
-
-                return new ReleaseInfo(
-                        tagName,
-                        name,
-                        body,
-                        htmlUrl,
-                        isNewer,
-                        jarUrl,
-                        jarName,
-                        jarSize,
-                        appImageUrl,
-                        appImageName,
-                        appImageSize,
-                        publishedAt,
-                        targetChannel
-                );
             } catch (Exception e) {
-                LOGGER.log(Level.WARNING, "Konnte GitHub Releases für Kanal " + targetChannel + " nicht abrufen: " + e.getMessage());
-                throw new RuntimeException(e);
+                LOGGER.log(Level.FINE, "Konnte Release-Metadaten von maven.root1.de nicht laden: " + e.getMessage());
             }
-        });
+        } else {
+            // SNAPSHOT-Kanal
+            String currentBaseVersion = CURRENT_VERSION != null && CURRENT_VERSION.contains("-SNAPSHOT")
+                    ? CURRENT_VERSION
+                    : CURRENT_VERSION + "-SNAPSHOT";
+            String snapshotMetadataUrl = MAVEN_SNAPSHOTS_URL + "/" + groupPath + "/" + MAVEN_ARTIFACT_ID + "/" + currentBaseVersion + "/maven-metadata.xml";
+
+            try {
+                HttpRequest request = HttpRequest.newBuilder()
+                        .uri(URI.create(snapshotMetadataUrl))
+                        .timeout(Duration.ofSeconds(6))
+                        .header("User-Agent", "jdmx-updater/" + CURRENT_VERSION)
+                        .GET()
+                        .build();
+
+                HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() == 200 && response.body() != null && !response.body().isBlank()) {
+                    MavenMetadataParser.SnapshotMetadata meta = MavenMetadataParser.parseSnapshotMetadata(response.body());
+                    if (meta != null && meta.allClassifierValue() != null && !meta.allClassifierValue().isBlank()) {
+                        String snapVal = meta.allClassifierValue();
+                        boolean isNewer = isSnapshotNewer(meta.lastUpdated(), BUILD_TIMESTAMP, CURRENT_VERSION);
+                        String jarUrl = MavenMetadataParser.buildSnapshotJarUrl(MAVEN_SNAPSHOTS_URL, MAVEN_GROUP_ID, MAVEN_ARTIFACT_ID, meta.baseVersion(), snapVal);
+                        String jarName = MAVEN_ARTIFACT_ID + "-" + snapVal + "-all.jar";
+
+                        return new ReleaseInfo(
+                                meta.baseVersion(),
+                                "JDMX " + meta.baseVersion() + " (Snapshot)",
+                                "Entwicklungs-Snapshot über maven.root1.de (Build: " + meta.buildNumber() + ")",
+                                MAVEN_SNAPSHOTS_URL,
+                                isNewer,
+                                jarUrl,
+                                jarName,
+                                0,
+                                null,
+                                null,
+                                0,
+                                meta.lastUpdated(),
+                                UpdateChannel.SNAPSHOT
+                        );
+                    }
+                }
+            } catch (Exception e) {
+                LOGGER.log(Level.FINE, "Konnte Snapshot-Metadaten von maven.root1.de nicht laden: " + e.getMessage());
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Fragt Releases über die GitHub REST API ab (Fallback).
+     *
+     * @param targetChannel Der Update-Kanal (RELEASE oder SNAPSHOT)
+     * @return ReleaseInfo von GitHub
+     */
+    public static ReleaseInfo checkGitHubRelease(UpdateChannel targetChannel) {
+        final String endpoint = targetChannel == UpdateChannel.SNAPSHOT ? SNAPSHOT_API_URL : API_URL;
+        try {
+            HttpClient client = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(6))
+                    .followRedirects(HttpClient.Redirect.NORMAL)
+                    .build();
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(endpoint))
+                    .timeout(Duration.ofSeconds(10))
+                    .header("User-Agent", "jdmx-updater/" + CURRENT_VERSION)
+                    .header("Accept", "application/vnd.github.v3+json")
+                    .GET()
+                    .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                throw new IllegalStateException("GitHub API Fehler (" + targetChannel + "): HTTP " + response.statusCode());
+            }
+
+            ObjectMapper mapper = new ObjectMapper();
+            JsonNode root = mapper.readTree(response.body());
+
+            String tagName = root.path("tag_name").asText("");
+            String name = root.path("name").asText(tagName);
+            String body = root.path("body").asText("");
+            String htmlUrl = root.path("html_url").asText(REPO_URL);
+            String publishedAt = root.path("published_at").asText("");
+
+            String jarUrl = null;
+            String jarName = null;
+            long jarSize = 0;
+
+            String appImageUrl = null;
+            String appImageName = null;
+            long appImageSize = 0;
+
+            JsonNode assets = root.path("assets");
+            if (assets.isArray()) {
+                for (JsonNode asset : assets) {
+                    String aName = asset.path("name").asText("");
+                    String aUrl = asset.path("browser_download_url").asText("");
+                    long aSize = asset.path("size").asLong(0);
+
+                    if (aName.endsWith("-all.jar") || (aName.endsWith(".jar") && !aName.contains("javadoc") && !aName.contains("sources"))) {
+                        jarUrl = aUrl;
+                        jarName = aName;
+                        jarSize = aSize;
+                    } else if (aName.endsWith(".AppImage")) {
+                        appImageUrl = aUrl;
+                        appImageName = aName;
+                        appImageSize = aSize;
+                    }
+                }
+            }
+
+            boolean isNewer;
+            if (targetChannel == UpdateChannel.SNAPSHOT) {
+                isNewer = isSnapshotNewer(publishedAt, BUILD_TIMESTAMP, CURRENT_VERSION);
+            } else {
+                isNewer = isReleaseNewer(tagName, CURRENT_VERSION);
+            }
+
+            return new ReleaseInfo(
+                    tagName,
+                    name,
+                    body,
+                    htmlUrl,
+                    isNewer,
+                    jarUrl,
+                    jarName,
+                    jarSize,
+                    appImageUrl,
+                    appImageName,
+                    appImageSize,
+                    publishedAt,
+                    targetChannel
+            );
+        } catch (Exception e) {
+            LOGGER.log(Level.WARNING, "Konnte GitHub Releases für Kanal " + targetChannel + " nicht abrufen: " + e.getMessage());
+            throw new RuntimeException(e);
+        }
     }
 
     /**

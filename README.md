@@ -101,21 +101,39 @@ The **Input/Output Workspace (Tab 5)** provides a comprehensive, 4-universe patc
 
 ## Installation
 
-### Linux One-Liner
-```bash
-curl -fsSL https://github.com/exitishere42/JDMX/releases/latest/download/install.sh | bash
+### Windows One-Liner (PowerShell)
+Install the latest full release directly in PowerShell:
+```powershell
+irm https://raw.githubusercontent.com/exitishere42/JDMX/main/install.ps1 | iex
 ```
+*(Or download and run [`install.bat`](https://github.com/exitishere42/JDMX/releases/latest/download/install.bat) manually).*
 
-### Windows
-Download and run [`install.bat`](https://github.com/exitishere42/JDMX/releases/latest/download/install.bat) from the [latest release](https://github.com/exitishere42/JDMX/releases/latest).
+### Linux One-Liner (Terminal)
+Install the latest full release on Linux:
+```bash
+curl -fsSL https://raw.githubusercontent.com/exitishere42/JDMX/main/install.sh | bash
+```
 
 ### Standalone AppImage (Linux)
 ```bash
 chmod +x jdmx-x86_64.AppImage && ./jdmx-x86_64.AppImage
 ```
 
+### Maven Repository (`maven.root1.de`)
+JDMX artifacts (Releases & Snapshots) are hosted on the public Maven repository:
+- **Releases:** `https://maven.root1.de/releases`
+- **Snapshots:** `https://maven.root1.de/snapshots`
+
+```xml
+<dependency>
+    <groupId>de.exit</groupId>
+    <artifactId>jdmx</artifactId>
+    <version>0.37.0</version>
+</dependency>
+```
+
 ### Uninstall
-- **Linux**: `curl -fsSL https://github.com/exitishere42/JDMX/releases/latest/download/uninstall.sh | bash`
+- **Linux**: `curl -fsSL https://raw.githubusercontent.com/exitishere42/JDMX/main/uninstall.sh | bash`
 - **Windows**: Run `uninstall.bat` in `%USERPROFILE%\jdmx`
 
 ---

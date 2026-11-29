@@ -51,7 +51,14 @@ powershell -NoProfile -Command ^
     "    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile ('%INSTALL_DIR%\' + $asset.name); " ^
     "    Copy-Item -Path ('%INSTALL_DIR%\' + $asset.name) -Destination '%INSTALL_DIR%\jdmx.jar' -Force; " ^
     "} else { " ^
-    "    Write-Host '[!] Kein Release-JAR gefunden!' -ForegroundColor Red; " ^
+    "    Write-Host '[*] Kein GitHub Asset gefunden, versuche maven.root1.de...' -ForegroundColor Yellow; " ^
+    "    try { " ^
+    "        [xml]$xml = (Invoke-WebRequest -Uri 'https://maven.root1.de/releases/de/exit/jdmx/maven-metadata.xml').Content; " ^
+    "        $relVer = $xml.metadata.versioning.release; " ^
+    "        if (-not $relVer) { $relVer = $xml.metadata.versioning.latest }; " ^
+    "        $jarUrl = 'https://maven.root1.de/releases/de/exit/jdmx/' + $relVer + '/jdmx-' + $relVer + '-all.jar'; " ^
+    "        Invoke-WebRequest -Uri $jarUrl -OutFile '%INSTALL_DIR%\jdmx.jar'; " ^
+    "    } catch { Write-Host '[!] Fehler beim Laden von maven.root1.de' -ForegroundColor Red }; " ^
     "}; " ^
     "Invoke-WebRequest -Uri '%RAW_URL%/jdmx.ico' -OutFile '%INSTALL_DIR%\jdmx.ico'; " ^
     "Invoke-WebRequest -Uri '%RAW_URL%/jdmx.png' -OutFile '%INSTALL_DIR%\jdmx.png'; " ^

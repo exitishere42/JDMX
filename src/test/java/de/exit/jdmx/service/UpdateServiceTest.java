@@ -44,6 +44,10 @@ class UpdateServiceTest {
         assertThat(UpdateService.SNAPSHOT_TAG).isEqualTo("snapshot");
         assertThat(UpdateService.SNAPSHOT_API_URL).isEqualTo("https://api.github.com/repos/exitishere42/JDMX/releases/tags/snapshot");
         assertThat(UpdateService.REPO_URL).isEqualTo("https://github.com/exitishere42/JDMX");
+        assertThat(UpdateService.MAVEN_RELEASES_URL).isEqualTo("https://maven.root1.de/releases");
+        assertThat(UpdateService.MAVEN_SNAPSHOTS_URL).isEqualTo("https://maven.root1.de/snapshots");
+        assertThat(UpdateService.MAVEN_GROUP_ID).isEqualTo("de.exit");
+        assertThat(UpdateService.MAVEN_ARTIFACT_ID).isEqualTo("jdmx");
     }
 
     @Test
