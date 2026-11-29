@@ -657,7 +657,11 @@ public class TimelineGridView extends Pane {
                 double worldY = toWorldY(e.getY());
                 TimelineTrack hitTrack = findClipTrackAt(worldX, worldY);
                 boolean isSceneClip = hitTrack != null && hitTrack.hasScene();
+                boolean isSongClip = hitTrack != null && hitTrack.hasSong();
+                boolean hasClip = isSceneClip || isSongClip;
+
                 timelineContextMenu.setSceneActionsVisible(isSceneClip);
+                timelineContextMenu.setDeleteVisible(hasClip);
 
                 if (isSceneClip) {
                     timelineContextMenu.setCurrentColorHex(hitTrack.getColorHex());
@@ -666,6 +670,16 @@ public class TimelineGridView extends Pane {
                         waveformLayerDirty = true;
                         redraw();
                     });
+                }
+
+                if (hasClip) {
+                    timelineContextMenu.setOnAction("delete", () -> {
+                        service.removeClip(hitTrack.getId());
+                        waveformLayerDirty = true;
+                        redraw();
+                    });
+                } else {
+                    timelineContextMenu.setOnAction("delete", null);
                 }
 
                 timelineContextMenu.showMenu(getScene().getWindow(), e.getScreenX(), e.getScreenY());

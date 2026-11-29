@@ -1,8 +1,10 @@
 package de.exit.jdmx.ui.timeline;
 
+import de.exit.jdmx.core.model.TimelineTrack;
 import de.exit.jdmx.ui.icon.LucideIcon;
 import javafx.application.Platform;
 import javafx.scene.control.Button;
+import javafx.scene.paint.Color;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -162,6 +164,117 @@ class TimelineContextMenuTest {
                 assertThat(menu.getScene().getRoot().getStyle()).contains("-fx-background-color: transparent");
 
                 menu.hide();
+                stage.close();
+            } finally {
+                latch.countDown();
+            }
+        });
+
+        assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test
+    @DisplayName("Sollte Löschen-Button mit trash-2 Icon initialisieren und Klickaktion ausführen")
+    void shouldInitializeDeleteButtonWithTrashIconAndTriggerAction() throws InterruptedException {
+        CountDownLatch latch = new CountDownLatch(1);
+
+        Platform.runLater(() -> {
+            try {
+                TimelineContextMenu menu = new TimelineContextMenu();
+
+                Button btnDelete = menu.getItemButton("delete");
+                assertThat(btnDelete).isNotNull();
+                assertThat(btnDelete.getText()).isEqualTo("Löschen");
+                assertThat(btnDelete.getStyleClass()).contains("action-menu-item");
+
+                assertThat(btnDelete.getGraphic()).isInstanceOf(LucideIcon.class);
+                LucideIcon icon = (LucideIcon) btnDelete.getGraphic();
+                assertThat(icon.getName()).isEqualTo("trash-2");
+                assertThat(icon.getColor()).isEqualTo(Color.web("#EF4444"));
+
+                AtomicBoolean actionExecuted = new AtomicBoolean(false);
+                menu.setOnAction("delete", () -> actionExecuted.set(true));
+
+                btnDelete.fire();
+                assertThat(actionExecuted.get()).isTrue();
+            } finally {
+                latch.countDown();
+            }
+        });
+
+        assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test
+    @DisplayName("Sollte Sichtbarkeit des Löschen-Buttons umschalten")
+    void shouldToggleDeleteButtonVisibility() throws InterruptedException {
+        CountDownLatch latch = new CountDownLatch(1);
+
+        Platform.runLater(() -> {
+            try {
+                TimelineContextMenu menu = new TimelineContextMenu();
+                Button btnDelete = menu.getItemButton("delete");
+                assertThat(btnDelete).isNotNull();
+
+                menu.setDeleteVisible(true);
+                assertThat(btnDelete.isVisible()).isTrue();
+                assertThat(btnDelete.isManaged()).isTrue();
+
+                menu.setDeleteVisible(false);
+                assertThat(btnDelete.isVisible()).isFalse();
+                assertThat(btnDelete.isManaged()).isFalse();
+            } finally {
+                latch.countDown();
+            }
+        });
+
+        assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test
+    @DisplayName("Sollte Löschen-Button nur bei Rechtsklick auf Clip anzeigen und im Leeren verbergen")
+    void shouldShowDeleteButtonOnlyOnClipAndHideInEmptySpace() throws InterruptedException {
+        CountDownLatch latch = new CountDownLatch(1);
+
+        Platform.runLater(() -> {
+            try {
+                de.exit.jdmx.service.TimelineService service = new de.exit.jdmx.service.TimelineService();
+                TimelineTrack sceneTrack = service.addSceneTrack("scene-1", "Test Scene", 0L, 5000L);
+                TimelineGridView gridView = new TimelineGridView(service);
+
+                javafx.stage.Stage stage = new javafx.stage.Stage();
+                javafx.scene.Scene scene = new javafx.scene.Scene(gridView, 600, 400);
+                stage.setScene(scene);
+                stage.show();
+
+                TimelineContextMenu menu = gridView.getTimelineContextMenu();
+
+                // 1. Rechtsklick auf den Clip (Szene auf Track 2 bei X=100, Y=track1.getHeight() + 20)
+                double clipX = 100.0;
+                double clipY = service.getTracks().get(0).getHeight() + 20.0;
+                javafx.scene.input.ContextMenuEvent eventOnClip = new javafx.scene.input.ContextMenuEvent(
+                        javafx.scene.input.ContextMenuEvent.CONTEXT_MENU_REQUESTED,
+                        clipX, clipY, clipX + 50, clipY + 50, false, null);
+                gridView.fireEvent(eventOnClip);
+
+                assertThat(menu.getItemButton("delete").isVisible()).isTrue();
+                assertThat(menu.getItemButton("delete").isManaged()).isTrue();
+                assertThat(menu.getItemButton("color").isVisible()).isTrue();
+                menu.hide();
+
+                // 2. Rechtsklick ins Leere ("ins Nichts", z. B. bei X=500, Y=350)
+                double emptyX = 500.0;
+                double emptyY = 350.0;
+                javafx.scene.input.ContextMenuEvent eventInEmpty = new javafx.scene.input.ContextMenuEvent(
+                        javafx.scene.input.ContextMenuEvent.CONTEXT_MENU_REQUESTED,
+                        emptyX, emptyY, emptyX + 50, emptyY + 50, false, null);
+                gridView.fireEvent(eventInEmpty);
+
+                assertThat(menu.getItemButton("delete").isVisible()).isFalse();
+                assertThat(menu.getItemButton("delete").isManaged()).isFalse();
+                assertThat(menu.getItemButton("color").isVisible()).isFalse();
+                menu.hide();
+
                 stage.close();
             } finally {
                 latch.countDown();

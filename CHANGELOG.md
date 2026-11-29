@@ -9,7 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.39.0-SNAPSHOT] - unreleased
 
 ### Added
-- Development cycle for upcoming enhancements.
+- **Timeline Clip Delete Context Menu**: Added a context menu action "Löschen" (with Lucide `trash-2` red vector icon) when right-clicking on any scene or audio clip in the timeline.
+- **Safe Timeline-Only Deletion**: Deleting clips removes them strictly from the timeline representation while keeping source scenes in `SceneService` and audio files in `importedSongs` / Project Explorer completely intact.
+- **Context-Aware Visibility**: The delete button is exclusively displayed when right-clicking directly on a clip, remaining hidden when right-clicking into empty timeline grid space.
 
 ---
 

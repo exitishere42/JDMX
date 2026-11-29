@@ -332,6 +332,74 @@ public class TimelineService {
         return removed;
     }
 
+    /**
+     * Entfernt einen Clip (Lichtszene oder Audio-Song) von der Timeline.
+     * <p>
+     * <b>Wichtig (Sicherheitsgarantie):</b> Die Quelldaten im Projekt-Explorer
+     * (wie Szenen im {@link SceneService} oder importierte Audiodateien in {@link #getImportedSongs()})
+     * bleiben dabei vollständig unberührt und erhalten. Der Clip wird ausschließlich aus
+     * der Timeline-Darstellung entfernt.
+     * </p>
+     * <p>
+     * Falls es sich um eine dedizierte Szenen-Spur handelt und mehr als eine Spur in der Timeline
+     * existiert, wird die gesamte Spur entfernt. Handelt es sich um die einzige verbleibende Spur
+     * oder die primäre Audio-Spur, wird der Clip zurückgesetzt, sodass die leere Spur zur weiteren
+     * Verwendung bereitsteht.
+     * </p>
+     *
+     * @param trackId ID der Spur, deren Clip entfernt werden soll
+     * @return {@code true}, wenn ein Clip entfernt wurde, sonst {@code false}
+     */
+    public boolean removeClip(String trackId) {
+        if (trackId == null) {
+            return false;
+        }
+        Optional<TimelineTrack> trackOpt = findTrackById(trackId);
+        if (trackOpt.isEmpty()) {
+            return false;
+        }
+        TimelineTrack track = trackOpt.get();
+
+        if (track.hasScene()) {
+            if (track.isPlaybackActive() && sceneService != null) {
+                sceneService.deactivateScene(track.getSceneId(), 0);
+            }
+            track.setPlaybackActive(false);
+
+            if (tracks.size() > 1) {
+                tracks.remove(track);
+            } else {
+                track.clearScene();
+                track.setHeight(TimelineTrack.DEFAULT_TRACK_HEIGHT);
+            }
+            AppLogger.info("[TIMELINE] Szenen-Clip '%s' von Spur '%s' gelöscht (Projekt-Explorer unberührt)",
+                    track.getSceneName(), track.getName());
+            notifyChange();
+            return true;
+        }
+
+        if (track.hasSong()) {
+            File removedFile = track.getSongFile();
+            if (tracks.size() > 1 && !track.getId().equals(tracks.get(0).getId())) {
+                tracks.remove(track);
+            } else {
+                track.clearSong();
+            }
+
+            // Prüfen, ob der Song noch auf einer anderen Spur aktiv ist
+            boolean stillUsed = tracks.stream().anyMatch(t -> t.hasSong() && Objects.equals(t.getSongFile(), removedFile));
+            if (!stillUsed && Objects.equals(activeSongFile, removedFile)) {
+                activeSongFile = null;
+            }
+
+            AppLogger.info("[TIMELINE] Song-Clip von Spur '%s' gelöscht (Datei im Explorer unberührt)", track.getName());
+            notifyChange();
+            return true;
+        }
+
+        return false;
+    }
+
     // =========================================================================
     // Song-Import & Audio-Verwaltung
     // =========================================================================

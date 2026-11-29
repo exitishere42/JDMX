@@ -255,6 +255,19 @@ public class TimelineTrack {
     }
 
     /**
+     * Entfernt die zugewiesene Audiodatei samt Wellenformdaten von diesem Track.
+     */
+    public void clearSong() {
+        this.songFile = null;
+        this.songName = null;
+        this.waveformData = new float[0];
+        this.lowBandData = null;
+        this.midBandData = null;
+        this.highBandData = null;
+        this.durationMs = 0L;
+    }
+
+    /**
      * Liefert die Gesamtlaufzeit des Songs in Millisekunden.
      *
      * @return Dauer in Millisekunden (>= 0)

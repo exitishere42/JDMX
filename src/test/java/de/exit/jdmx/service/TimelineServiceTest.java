@@ -249,4 +249,53 @@ class TimelineServiceTest {
         boolean notFound = service.setTrackClipColor("unknown-id", "#EF4444");
         assertThat(notFound).isFalse();
     }
+
+    @Test
+    @DisplayName("Sollte Szenen-Clip von Timeline löschen ohne SceneService zu beeinflussen")
+    void shouldRemoveSceneClipFromTimelineWithoutAffectingSceneService() {
+        DmxService dmxService = new DmxService();
+        SceneService sceneService = new SceneService(dmxService);
+        sceneService.registerScene(new de.exit.jdmx.core.model.SceneDefinition("scene-1", "Intro Look", 0, java.util.Map.of(1, java.util.Map.of(1, 255))));
+
+        TimelineService service = new TimelineService();
+        service.setSceneService(sceneService);
+
+        TimelineTrack sceneTrack = service.addSceneTrack("scene-1", "Intro Look", 1000L, 5000L);
+        assertThat(service.getTracks()).hasSize(2);
+        assertThat(sceneTrack.hasScene()).isTrue();
+
+        boolean removed = service.removeClip(sceneTrack.getId());
+        assertThat(removed).isTrue();
+
+        // Spur von der Timeline entfernt
+        assertThat(service.getTracks()).hasSize(1);
+        assertThat(service.findTrackById(sceneTrack.getId())).isEmpty();
+
+        // Szene im SceneService (Project Explorer) bleibt 100% erhalten!
+        assertThat(sceneService.getScene("scene-1")).isNotNull();
+        assertThat(sceneService.getScene("scene-1").getName()).isEqualTo("Intro Look");
+    }
+
+    @Test
+    @DisplayName("Sollte Song-Clip von Timeline löschen ohne importierte Songs im Explorer zu beeinflussen")
+    void shouldRemoveSongClipFromTimelineWithoutAffectingImportedSongs() {
+        TimelineService service = new TimelineService();
+        java.io.File dummySong = new java.io.File("test_song.mp3");
+        service.importSong(dummySong);
+        assertThat(service.getImportedSongs()).contains(dummySong);
+
+        TimelineTrack track1 = service.getTracks().get(0);
+        service.assignSongToTrack(track1.getId(), dummySong);
+        assertThat(track1.hasSong()).isTrue();
+
+        boolean removed = service.removeClip(track1.getId());
+        assertThat(removed).isTrue();
+
+        // Clip auf der Timeline gelöscht
+        assertThat(track1.hasSong()).isFalse();
+        assertThat(track1.getSongFile()).isNull();
+
+        // Datei in importierten Songs (Explorer) bleibt 100% erhalten!
+        assertThat(service.getImportedSongs()).contains(dummySong);
+    }
 }

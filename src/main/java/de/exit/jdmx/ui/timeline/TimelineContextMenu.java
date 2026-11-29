@@ -44,6 +44,12 @@ public class TimelineContextMenu extends Popup {
     /** Kaskadierendes Flyout-Untermenü zur Farbauswahl. */
     private final TimelineColorFlyout colorFlyout = new TimelineColorFlyout();
 
+    /** Trennlinie vor dem Löschen-Button. */
+    private final Separator deleteSeparator;
+
+    /** Löschen-Button im Kontextmenü. */
+    private final Button btnDelete;
+
     /** Root-Container des Kontextmenüs. */
     private final VBox root;
 
@@ -68,9 +74,16 @@ public class TimelineContextMenu extends Popup {
         // Szenen-Clip-Farbe anpassen mit kaskadierendem Flyout (Palette + Chevron)
         Button btnColor = createSubmenuItem("color", "Farbe", "palette", Color.web("#EC4899"));
 
+        // Trennlinie vor destruktiver Aktion
+        this.deleteSeparator = createMenuSeparator();
+
+        // Clip löschen (Löschen) mit rotem Lucide trash-2 Icon (#EF4444)
+        this.btnDelete = createMenuItem("delete", "Löschen", "trash-2", Color.web("#EF4444"));
+        btnDelete.setOnMouseEntered(e -> colorFlyout.safeHide());
+
         colorFlyout.setOnDismiss(this::safeHide);
 
-        root.getChildren().addAll(btnTest, btnColor);
+        root.getChildren().addAll(btnTest, btnColor, deleteSeparator, btnDelete);
         getContent().add(root);
     }
 
@@ -244,6 +257,26 @@ public class TimelineContextMenu extends Popup {
             if (!visible) {
                 colorFlyout.safeHide();
             }
+        }
+    }
+
+    /**
+     * Steuert die Sichtbarkeit des Löschen-Buttons samt Trennlinie.
+     * <p>
+     * Wird nur aktiviert, wenn der Rechtsklick auf einen konkreten Clip (Szene oder Song) erfolgte,
+     * und ausgeblendet, wenn ins Leere ("ins Nichts") geklickt wurde.
+     * </p>
+     *
+     * @param visible {@code true}, wenn ein Clip (Szene oder Song) das Ziel ist
+     */
+    public void setDeleteVisible(boolean visible) {
+        if (btnDelete != null) {
+            btnDelete.setVisible(visible);
+            btnDelete.setManaged(visible);
+        }
+        if (deleteSeparator != null) {
+            deleteSeparator.setVisible(visible);
+            deleteSeparator.setManaged(visible);
         }
     }
 
