@@ -246,7 +246,32 @@ public class UpdateService {
             String currentBaseVersion = CURRENT_VERSION != null && CURRENT_VERSION.contains("-SNAPSHOT")
                     ? CURRENT_VERSION
                     : CURRENT_VERSION + "-SNAPSHOT";
-            String snapshotMetadataUrl = MAVEN_SNAPSHOTS_URL + "/" + groupPath + "/" + MAVEN_ARTIFACT_ID + "/" + currentBaseVersion + "/maven-metadata.xml";
+
+            String targetSnapshotBaseVersion = currentBaseVersion;
+
+            // 1. Zuerst Artefakt-Level Metadaten abrufen, um die neueste Snapshot-Basisversion zu ermitteln (z. B. 0.38.0-SNAPSHOT)
+            String artifactSnapshotMetaUrl = MAVEN_SNAPSHOTS_URL + "/" + groupPath + "/" + MAVEN_ARTIFACT_ID + "/maven-metadata.xml";
+            try {
+                HttpRequest artRequest = HttpRequest.newBuilder()
+                        .uri(URI.create(artifactSnapshotMetaUrl))
+                        .timeout(Duration.ofSeconds(6))
+                        .header("User-Agent", "jdmx-updater/" + CURRENT_VERSION)
+                        .GET()
+                        .build();
+
+                HttpResponse<String> artResponse = client.send(artRequest, HttpResponse.BodyHandlers.ofString());
+                if (artResponse.statusCode() == 200 && artResponse.body() != null && !artResponse.body().isBlank()) {
+                    MavenMetadataParser.ReleaseMetadata artMeta = MavenMetadataParser.parseReleaseMetadata(artResponse.body());
+                    if (artMeta != null && artMeta.versions() != null && !artMeta.versions().isEmpty()) {
+                        targetSnapshotBaseVersion = artMeta.versions().get(artMeta.versions().size() - 1);
+                    }
+                }
+            } catch (Exception e) {
+                LOGGER.log(Level.FINE, "Konnte Artefakt-Level Metadaten nicht laden: " + e.getMessage());
+            }
+
+            // 2. Konkrete Snapshot-Build-Metadaten für die ermittelte Basisversion abrufen
+            String snapshotMetadataUrl = MAVEN_SNAPSHOTS_URL + "/" + groupPath + "/" + MAVEN_ARTIFACT_ID + "/" + targetSnapshotBaseVersion + "/maven-metadata.xml";
 
             try {
                 HttpRequest request = HttpRequest.newBuilder()

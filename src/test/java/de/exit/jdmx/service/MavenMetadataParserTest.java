@@ -91,6 +91,31 @@ class MavenMetadataParserTest {
     }
 
     @Test
+    @DisplayName("Sollte Artefakt-Level Metadaten aus Snapshot-Repositories korrekt parsen")
+    void shouldParseArtifactLevelSnapshotMetadata() {
+        String artifactMetadataXml = """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <metadata>
+                  <groupId>de.exit</groupId>
+                  <artifactId>jdmx</artifactId>
+                  <versioning>
+                    <versions>
+                      <version>0.37.0-SNAPSHOT</version>
+                      <version>0.38.0-SNAPSHOT</version>
+                    </versions>
+                    <lastUpdated>20261129144222</lastUpdated>
+                  </versioning>
+                </metadata>
+                """;
+
+        MavenMetadataParser.ReleaseMetadata meta = MavenMetadataParser.parseReleaseMetadata(artifactMetadataXml);
+        assertThat(meta).isNotNull();
+        assertThat(meta.versions()).containsExactly("0.37.0-SNAPSHOT", "0.38.0-SNAPSHOT");
+        String latestSnapshot = meta.versions().get(meta.versions().size() - 1);
+        assertThat(latestSnapshot).isEqualTo("0.38.0-SNAPSHOT");
+    }
+
+    @Test
     @DisplayName("Sollte korrekte Download-URLs für Release- und Snapshot-Artefakte generieren")
     void shouldGenerateCorrectDownloadUrls() {
         String repoUrl = "https://maven.root1.de/releases";
