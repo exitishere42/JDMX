@@ -120,12 +120,25 @@ Set-Content -Path (Join-Path $InstallDir "run.bat") -Value $runBatContent -Encod
 Write-Host "[*] Erstelle Verknüpfungen mit Logo..." -ForegroundColor DarkCyan
 $wscript = New-Object -ComObject WScript.Shell
 $javawPath = (Get-Command javaw -ErrorAction SilentlyContinue).Source
-if (-not $javawPath) { $javawPath = "javaw.exe" }
+if (-not $javawPath) {
+    $adoptiumDir = Get-ChildItem "C:\Program Files\Eclipse Adoptium\jre-21*" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $adoptiumDir) {
+        $adoptiumDir = Get-ChildItem "C:\Program Files\Eclipse Adoptium\jdk-21*" -ErrorAction SilentlyContinue | Select-Object -First 1
+    }
+    if ($adoptiumDir -and (Test-Path "$($adoptiumDir.FullName)\bin\javaw.exe")) {
+        $javawPath = "$($adoptiumDir.FullName)\bin\javaw.exe"
+    } else {
+        $javawPath = "javaw.exe"
+    }
+}
 
-$shortcutTargets = @(
-    Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\jdmx.lnk",
-    Join-Path ([Environment]::GetFolderPath('Desktop')) "jdmx.lnk"
-)
+$programs = [Environment]::GetFolderPath('Programs')
+if (-not $programs) { $programs = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs" }
+$desktop = [Environment]::GetFolderPath('Desktop')
+
+$smLnk = Join-Path $programs "jdmx.lnk"
+$dtLnk = Join-Path $desktop "jdmx.lnk"
+$shortcutTargets = @($smLnk, $dtLnk)
 
 foreach ($lnk in $shortcutTargets) {
     try {
