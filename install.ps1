@@ -1,13 +1,10 @@
-﻿<#
-.SYNOPSIS
-    jdmx - Windows One-Liner Installer
-.DESCRIPTION
-    Automatischer Windows-Installer für JDMX (Desktop DMX512 Controller).
-    Installiert Java 21+ falls erforderlich, lädt das neueste Release herunter
-    und erstellt Desktop- & Startmenü-Verknüpfungen mit Logo.
-.EXAMPLE
-    irm https://raw.githubusercontent.com/exitishere42/JDMX/main/install.ps1 | iex
-#>
+# ==============================================================================
+# jdmx - Windows One-Liner Installer
+# Automatischer Windows-Installer für JDMX (Desktop DMX512 Controller).
+# Installiert Java 21+ falls erforderlich, lädt das neueste Release herunter
+# und erstellt Desktop- und Startmenü-Verknüpfungen mit Logo.
+# Aufruf: irm https://raw.githubusercontent.com/exitishere42/JDMX/main/install.ps1 | iex
+# ==============================================================================
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $ErrorActionPreference = 'Stop'
