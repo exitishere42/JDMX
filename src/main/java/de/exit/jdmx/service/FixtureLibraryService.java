@@ -28,7 +28,13 @@ public class FixtureLibraryService {
             "/fixtures/generic-dimmer.qxf",
             "/fixtures/generic-rgb-par.qxf",
             "/fixtures/generic-rgbw-par.qxf",
-            "/fixtures/generic-moving-head.qxf"
+            "/fixtures/generic-moving-head.qxf",
+            "/fixtures/Cameo-FLAT-PRO-7.qxf",
+            "/fixtures/EUROLIGHT-DMX-Gigastrobe.qxf",
+            "/fixtures/INVOLIGHT-COBPAR65T.qxf",
+            "/fixtures/INVOLIGHT-COBPAR70WH.qxf",
+            "/fixtures/INVOLIGHT-COBPAR90T-BK.qxf",
+            "/fixtures/INVOLIGHT-COBPAR100W.qxf"
     };
 
     private final List<FixtureDefinition> definitions = new CopyOnWriteArrayList<>();
@@ -50,6 +56,7 @@ public class FixtureLibraryService {
         List<File> searchDirs = new ArrayList<>();
         String userHome = System.getProperty("user.home");
         if (userHome != null) {
+            searchDirs.add(new File(userHome, "QLC+/Fixtures"));
             searchDirs.add(new File(userHome, "Documents/QLC+ Saves/qxf"));
             searchDirs.add(new File(userHome, "QLC+ Saves/qxf"));
             searchDirs.add(new File(userHome, ".qlcplus/fixtures"));
