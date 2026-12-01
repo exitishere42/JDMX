@@ -1094,7 +1094,9 @@ public class MainWindow extends StackPane {
             return matches.get(0);
         }
 
-        return fixtureLibraryService.getAllDefinitions().stream().findFirst().orElse(null);
+        FixtureDefinition fallback = fixtureLibraryService.getAllDefinitions().stream().findFirst().orElse(null);
+        log.warn("Fixture-Profil nicht gefunden für '{}' ({} / {}). Fallback auf: {}", dto.name(), dto.manufacturer(), dto.model(), fallback != null ? fallback.getModel() : "null");
+        return fallback;
     }
 
     /**

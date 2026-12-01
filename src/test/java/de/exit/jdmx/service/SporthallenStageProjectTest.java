@@ -100,6 +100,7 @@ class SporthallenStageProjectTest {
 
         for (FixtureDataDto dto : fixtures) {
             FixtureDefinition def = findByManufacturerAndModel(library, dto.manufacturer(), dto.model());
+            assertThat(def.getModel()).isNotEqualToIgnoringCase("Dimmer");
             DmxMode mode = def.getModes().stream()
                     .filter(m -> m.getName().equals(dto.modeName()))
                     .findFirst()
