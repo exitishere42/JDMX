@@ -3,6 +3,8 @@ package de.exit.jdmx.service;
 import de.exit.jdmx.core.log.AppLogger;
 import de.exit.jdmx.core.model.TimelineGridSnap;
 import de.exit.jdmx.core.model.TimelineTrack;
+import de.exit.jdmx.core.project.model.TimelineDataDto;
+import de.exit.jdmx.core.project.model.TimelineTrackDto;
 
 import java.io.File;
 import java.util.*;
@@ -514,20 +516,7 @@ public class TimelineService {
             this.activeSongFile = songFile;
 
             // Asynchrone Audioanalyse durchführen (nicht blockierend für JavaFX-Thread)
-            CompletableFuture<de.exit.jdmx.core.model.AudioAnalysisResult> future = audioAnalysisService.analyzeAsync(songFile);
-            try {
-                // Schnelle Prüfung für kleine WAV-Dateien und deterministische Tests (bis zu 500ms bei hoher Testlast)
-                de.exit.jdmx.core.model.AudioAnalysisResult fastResult = future.get(500, TimeUnit.MILLISECONDS);
-                applyAnalysisResult(track, fastResult);
-            } catch (Exception e) {
-                // Bei längeren MP3s läuft die Dekodierung im Hintergrund weiter (0 ms UI-Lag)
-                future.thenAccept(result -> {
-                    if (result != null) {
-                        applyAnalysisResult(track, result);
-                        notifyChange();
-                    }
-                });
-            }
+            analyzeSongFileAsync(track, songFile, true);
 
             notifyChange();
             AppLogger.info("[TIMELINE] Song '%s' erfolgreich Track '%s' ('%s') zugewiesen (Dauer=%d ms, Waveform=%d Peaks).",
@@ -907,6 +896,28 @@ public class TimelineService {
         return null;
     }
 
+    private void analyzeSongFileAsync(TimelineTrack track, File songFile, boolean waitBriefly) {
+        if (track == null || songFile == null || !songFile.exists()) {
+            return;
+        }
+        CompletableFuture<de.exit.jdmx.core.model.AudioAnalysisResult> future = audioAnalysisService.analyzeAsync(songFile);
+        if (waitBriefly) {
+            try {
+                de.exit.jdmx.core.model.AudioAnalysisResult fastResult = future.get(500, TimeUnit.MILLISECONDS);
+                applyAnalysisResult(track, fastResult);
+                return;
+            } catch (Exception ignored) {
+                // Bei längeren MP3s läuft die Dekodierung im Hintergrund weiter
+            }
+        }
+        future.thenAccept(result -> {
+            if (result != null) {
+                applyAnalysisResult(track, result);
+                notifyChange();
+            }
+        });
+    }
+
     private void applyAnalysisResult(TimelineTrack track, de.exit.jdmx.core.model.AudioAnalysisResult analysis) {
         if (track == null || analysis == null) return;
         if (analysis.durationMs() > 0) {
@@ -918,6 +929,173 @@ public class TimelineService {
         if (analysis.has3BandWaveform()) {
             track.set3BandWaveformData(analysis.lowBand(), analysis.midBand(), analysis.highBand());
         }
+    }
+
+    // =========================================================================
+    // Projekt-Persistenz (Speichern, Laden & Reset)
+    // =========================================================================
+
+    /**
+     * Setzt die komplette Show-Timeline auf den leeren Ausgangszustand zurück.
+     * Stoppt eine eventuell aktive Wiedergabe, entfernt alle importierten Songs sowie
+     * alle Spuren/Clips und legt eine leere Standard-Spur ("Track 1") an.
+     */
+    public synchronized void resetTimeline() {
+        stopPlayback();
+        tracks.clear();
+        importedSongs.clear();
+        activeSongFile = null;
+        gridSnap = TimelineGridSnap.SEC_1;
+        trackSequenceCounter.set(1);
+
+        String id = "track-" + UUID.randomUUID().toString().substring(0, 8);
+        tracks.add(new TimelineTrack(id, "Track 1"));
+        notifyChange();
+    }
+
+    /**
+     * Exportiert den vollständigen Zustand der Show-Timeline (importierte Songs,
+     * aktive Raster-Auflösung, alle Spuren, Audio- und Szenen-Clips) als DTO.
+     *
+     * @return aktuelles {@link TimelineDataDto} für die Projekt-Speicherung
+     */
+    public TimelineDataDto toProjectDto() {
+        List<String> songPaths = new ArrayList<>();
+        for (File song : importedSongs) {
+            if (song != null) {
+                songPaths.add(song.getAbsolutePath());
+            }
+        }
+
+        List<TimelineTrackDto> trackDtos = new ArrayList<>();
+        for (TimelineTrack t : tracks) {
+            trackDtos.add(new TimelineTrackDto(
+                    t.getId(),
+                    t.getName(),
+                    t.isMuted(),
+                    t.isSolo(),
+                    t.getHeight(),
+                    t.getStartTimeMs(),
+                    t.getDurationMs(),
+                    t.getSongName(),
+                    t.getSongFile() != null ? t.getSongFile().getAbsolutePath() : null,
+                    t.getSceneId(),
+                    t.getSceneName(),
+                    t.getColorHex()
+            ));
+        }
+
+        return new TimelineDataDto(
+                songPaths,
+                activeSongFile != null ? activeSongFile.getAbsolutePath() : null,
+                gridSnap != null ? gridSnap.name() : TimelineGridSnap.SEC_1.name(),
+                trackDtos
+        );
+    }
+
+    /**
+     * Stellt den gesamten Zustand der Show-Timeline aus einem geladenen {@link TimelineDataDto} wieder her.
+     * <p>
+     * Bei {@code null} oder fehlenden Spuren wird sauber auf den Standardzustand zurückgesetzt.
+     * Existierende Audio-Dateien werden asynchron neu analysiert, um Dauer und 3-Band-Wellenform
+     * wiederherzustellen. Fehlende Dateien auf der Festplatte führen nicht zu Abstürzen.
+     * </p>
+     *
+     * @param dto gespeicherte Timeline-Daten oder {@code null}
+     */
+    public synchronized void restoreFromProject(TimelineDataDto dto) {
+        stopPlayback();
+        tracks.clear();
+        importedSongs.clear();
+        activeSongFile = null;
+        gridSnap = TimelineGridSnap.SEC_1;
+
+        if (dto == null) {
+            trackSequenceCounter.set(1);
+            String id = "track-" + UUID.randomUUID().toString().substring(0, 8);
+            tracks.add(new TimelineTrack(id, "Track 1"));
+            notifyChange();
+            return;
+        }
+
+        // 1. Raster-Einstellung wiederherstellen
+        if (dto.gridSnap() != null && !dto.gridSnap().isBlank()) {
+            try {
+                gridSnap = TimelineGridSnap.valueOf(dto.gridSnap());
+            } catch (IllegalArgumentException ignored) {
+                gridSnap = TimelineGridSnap.SEC_1;
+            }
+        }
+
+        // 2. Importierte Songs wiederherstellen
+        if (dto.importedSongPaths() != null) {
+            for (String path : dto.importedSongPaths()) {
+                if (path != null && !path.isBlank()) {
+                    File f = new File(path);
+                    if (!importedSongs.contains(f)) {
+                        importedSongs.add(f);
+                    }
+                }
+            }
+        }
+
+        if (dto.activeSongPath() != null && !dto.activeSongPath().isBlank()) {
+            this.activeSongFile = new File(dto.activeSongPath());
+        }
+
+        // 3. Tracks & Clips rekonstruieren
+        if (dto.tracks() != null && !dto.tracks().isEmpty()) {
+            for (TimelineTrackDto tDto : dto.tracks()) {
+                String id = (tDto.id() != null && !tDto.id().isBlank())
+                        ? tDto.id()
+                        : "track-" + UUID.randomUUID().toString().substring(0, 8);
+                String name = (tDto.name() != null && !tDto.name().isBlank()) ? tDto.name() : "Track";
+                double height = tDto.height() > 0 ? tDto.height() : TimelineTrack.DEFAULT_TRACK_HEIGHT;
+
+                TimelineTrack track = new TimelineTrack(id, name, tDto.muted(), height);
+                track.setSolo(tDto.solo());
+                track.setStartTimeMs(Math.max(0L, tDto.startTimeMs()));
+                if (tDto.durationMs() > 0) {
+                    track.setDurationMs(tDto.durationMs());
+                }
+
+                // Song-Clip wiederherstellen
+                if (tDto.songPath() != null && !tDto.songPath().isBlank()) {
+                    File songFile = new File(tDto.songPath());
+                    track.setSongFile(songFile);
+                    track.setSongName(tDto.songName() != null ? tDto.songName() : songFile.getName());
+                    if (!importedSongs.contains(songFile)) {
+                        importedSongs.add(songFile);
+                    }
+                    if (songFile.exists()) {
+                        analyzeSongFileAsync(track, songFile, false);
+                    } else {
+                        AppLogger.warn("[TIMELINE] Gespeicherte Song-Datei nicht gefunden: %s", songFile.getAbsolutePath());
+                    }
+                } else if (tDto.songName() != null && !tDto.songName().isBlank()) {
+                    track.setSongName(tDto.songName());
+                }
+
+                // Szenen-Clip wiederherstellen
+                if (tDto.sceneId() != null && !tDto.sceneId().isBlank()) {
+                    long dur = tDto.durationMs() > 0 ? tDto.durationMs() : DEFAULT_SCENE_DURATION_MS;
+                    track.setScene(tDto.sceneId(), tDto.sceneName(), dur);
+                }
+
+                if (tDto.colorHex() != null && !tDto.colorHex().isBlank()) {
+                    track.setColorHex(tDto.colorHex());
+                }
+
+                tracks.add(track);
+            }
+            trackSequenceCounter.set(Math.max(1, tracks.size()));
+        } else {
+            trackSequenceCounter.set(1);
+            String id = "track-" + UUID.randomUUID().toString().substring(0, 8);
+            tracks.add(new TimelineTrack(id, "Track 1"));
+        }
+
+        notifyChange();
     }
 
     /**

@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Timeline Clip Delete Context Menu**: Added a context menu action "Löschen" (with Lucide `trash-2` red vector icon) when right-clicking on any scene or audio clip in the timeline.
 - **Safe Timeline-Only Deletion**: Deleting clips removes them strictly from the timeline representation while keeping source scenes in `SceneService` and audio files in `importedSongs` / Project Explorer completely intact.
 - **Context-Aware Visibility**: The delete button is exclusively displayed when right-clicking directly on a clip, remaining hidden when right-clicking into empty timeline grid space.
+- **Full Show-Timeline Persistence**: Added complete `.jdmx` project serialization (`TimelineDataDto`, `TimelineTrackDto`) for imported audio songs, active song reference, grid snap settings, all tracks, mute/solo states, heights, clip start times/durations, scene clips, and custom clip colors.
+- **Automatic Waveform Recovery & Auto-Save**: Existing audio files are automatically re-analyzed asynchronously when opening a `.jdmx` project, and any timeline changes trigger automatic background saving.
 
 ---
 

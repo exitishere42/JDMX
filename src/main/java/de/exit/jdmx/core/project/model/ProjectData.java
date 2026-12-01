@@ -19,6 +19,7 @@ import java.util.List;
  * @param chasers       Liste der konfigurierten Chaser (Sequenzen)
  * @param settings      Profileinstellungen (Sprache, Fullscreen, AutoSave, Shortcuts)
  * @param matrixButtons Liste der konfigurierten Buttons in der Button Matrix
+ * @param timeline      Zustand der Show-Timeline (Songs, Tracks, Szenen-Clips, Raster)
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ProjectData(
@@ -31,7 +32,8 @@ public record ProjectData(
         List<SceneDataDto> scenes,
         List<ChaserDataDto> chasers,
         SettingsDataDto settings,
-        List<MatrixButtonDataDto> matrixButtons
+        List<MatrixButtonDataDto> matrixButtons,
+        TimelineDataDto timeline
 ) {
     /**
      * Aktuelle Formatversion für neue Projektdateien.
@@ -39,31 +41,38 @@ public record ProjectData(
     public static final String CURRENT_VERSION = "1.0";
 
     /**
+     * Überladener Konstruktor für Abwärtskompatibilität (ohne explizite Timeline-Daten).
+     */
+    public ProjectData(String version, String projectName, String savedAt, List<UniverseDataDto> universes, List<FixtureDataDto> fixtures, List<GroupDataDto> groups, List<SceneDataDto> scenes, List<ChaserDataDto> chasers, SettingsDataDto settings, List<MatrixButtonDataDto> matrixButtons) {
+        this(version, projectName, savedAt, universes, fixtures, groups, scenes, chasers, settings, matrixButtons, TimelineDataDto.empty());
+    }
+
+    /**
      * Überladener Konstruktor für Abwärtskompatibilität (ohne explizite Matrix-Buttons).
      */
     public ProjectData(String version, String projectName, String savedAt, List<UniverseDataDto> universes, List<FixtureDataDto> fixtures, List<GroupDataDto> groups, List<SceneDataDto> scenes, List<ChaserDataDto> chasers, SettingsDataDto settings) {
-        this(version, projectName, savedAt, universes, fixtures, groups, scenes, chasers, settings, List.of());
+        this(version, projectName, savedAt, universes, fixtures, groups, scenes, chasers, settings, List.of(), TimelineDataDto.empty());
     }
 
     /**
      * Überladener Konstruktor für Abwärtskompatibilität (ohne explizite Einstellungen).
      */
     public ProjectData(String version, String projectName, String savedAt, List<UniverseDataDto> universes, List<FixtureDataDto> fixtures, List<GroupDataDto> groups, List<SceneDataDto> scenes, List<ChaserDataDto> chasers) {
-        this(version, projectName, savedAt, universes, fixtures, groups, scenes, chasers, SettingsDataDto.defaultSettings(), List.of());
+        this(version, projectName, savedAt, universes, fixtures, groups, scenes, chasers, SettingsDataDto.defaultSettings(), List.of(), TimelineDataDto.empty());
     }
 
     /**
      * Überladener Konstruktor für Abwärtskompatibilität (ohne explizite Szenen und Chaser).
      */
     public ProjectData(String version, String projectName, String savedAt, List<UniverseDataDto> universes, List<FixtureDataDto> fixtures, List<GroupDataDto> groups) {
-        this(version, projectName, savedAt, universes, fixtures, groups, List.of(), List.of(), SettingsDataDto.defaultSettings(), List.of());
+        this(version, projectName, savedAt, universes, fixtures, groups, List.of(), List.of(), SettingsDataDto.defaultSettings(), List.of(), TimelineDataDto.empty());
     }
 
     /**
      * Überladener Konstruktor für Abwärtskompatibilität (ohne explizite Gruppen, Szenen und Chaser).
      */
     public ProjectData(String version, String projectName, String savedAt, List<UniverseDataDto> universes, List<FixtureDataDto> fixtures) {
-        this(version, projectName, savedAt, universes, fixtures, List.of(), List.of(), List.of(), SettingsDataDto.defaultSettings(), List.of());
+        this(version, projectName, savedAt, universes, fixtures, List.of(), List.of(), List.of(), SettingsDataDto.defaultSettings(), List.of(), TimelineDataDto.empty());
     }
 
     /**
@@ -83,7 +92,8 @@ public record ProjectData(
                 List.of(),
                 List.of(),
                 SettingsDataDto.defaultSettings(),
-                List.of()
+                List.of(),
+                TimelineDataDto.empty()
         );
     }
 }

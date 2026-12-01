@@ -17,6 +17,7 @@ import de.exit.jdmx.core.project.model.GroupDataDto;
 import de.exit.jdmx.core.project.model.ProjectData;
 import de.exit.jdmx.core.project.model.SceneDataDto;
 import de.exit.jdmx.core.project.model.SettingsDataDto;
+import de.exit.jdmx.core.project.model.TimelineDataDto;
 import de.exit.jdmx.core.project.model.UniverseDataDto;
 import de.exit.jdmx.service.DmxService;
 import de.exit.jdmx.service.ProjectStorageService;
@@ -384,6 +385,11 @@ public class MainWindow extends StackPane {
                 stageWorkspaceView.getExplorerService(),
                 stageWorkspaceView.getSceneService()
         );
+        showTimelineWorkspaceView.getTimelineService().addChangeListener(() -> {
+            if (!applyingProjectData && !showTimelineWorkspaceView.getTimelineService().isPlaying()) {
+                autoSave();
+            }
+        });
         tabViews[3] = showTimelineWorkspaceView;
 
         this.ioWorkspaceView = new IOWorkspaceView(new HardwareDiscoveryService(), this);
@@ -570,6 +576,9 @@ public class MainWindow extends StackPane {
         }
         if (matrixService != null) {
             matrixService.clearAllButtons();
+        }
+        if (showTimelineWorkspaceView != null) {
+            showTimelineWorkspaceView.getTimelineService().resetTimeline();
         }
         if (undoRedoService != null) {
             undoRedoService.clear();
@@ -864,6 +873,9 @@ public class MainWindow extends StackPane {
 
         String name = currentProjectFile != null ? currentProjectFile.getName().replace(".jdmx", "") : "Default Project";
         SettingsDataDto settingsDto = settingsService.toDto(shortcutService);
+        TimelineDataDto timelineDto = showTimelineWorkspaceView != null
+                ? showTimelineWorkspaceView.getTimelineService().toProjectDto()
+                : TimelineDataDto.empty();
         return new ProjectData(
                 ProjectData.CURRENT_VERSION,
                 name,
@@ -874,9 +886,13 @@ public class MainWindow extends StackPane {
                 sceneDtos,
                 chaserDtos,
                 settingsDto,
-                matrixButtonDtos
+                matrixButtonDtos,
+                timelineDto
         );
     }
+
+    /** Flag zum Unterdrücken von AutoSave während des Ladens eines Projekts. */
+    private volatile boolean applyingProjectData = false;
 
     /**
      * Wendet geladene Projektdaten auf die DMX-Universen, die Bühne und den Explorer an.
@@ -887,6 +903,8 @@ public class MainWindow extends StackPane {
         if (data == null) {
             return;
         }
+        applyingProjectData = true;
+        try {
 
         // 1. Universen wiederherstellen
         if (data.universes() != null) {
@@ -1053,6 +1071,11 @@ public class MainWindow extends StackPane {
             }
         }
 
+        // 6b. Show-Timeline wiederherstellen (nach Szenen, damit Szenen-Clips verknüpft sind)
+        if (showTimelineWorkspaceView != null) {
+            showTimelineWorkspaceView.getTimelineService().restoreFromProject(data.timeline());
+        }
+
         // 7. Profileinstellungen wiederherstellen
         if (data.settings() != null) {
             settingsService.applyDto(data.settings(), shortcutService);
@@ -1060,6 +1083,9 @@ public class MainWindow extends StackPane {
             if (supportService != null) {
                 supportService.setBotConfig(settingsService.getDiscordBotToken(), settingsService.getDiscordRecipientUserId());
             }
+        }
+        } finally {
+            applyingProjectData = false;
         }
     }
 
