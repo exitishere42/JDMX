@@ -6,14 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [0.39.0-SNAPSHOT] - unreleased
+## [0.39.0] - 2026-12-02
 
 ### Added
-- **Timeline Clip Delete Context Menu**: Added a context menu action "Löschen" (with Lucide `trash-2` red vector icon) when right-clicking on any scene or audio clip in the timeline.
-- **Safe Timeline-Only Deletion**: Deleting clips removes them strictly from the timeline representation while keeping source scenes in `SceneService` and audio files in `importedSongs` / Project Explorer completely intact.
-- **Context-Aware Visibility**: The delete button is exclusively displayed when right-clicking directly on a clip, remaining hidden when right-clicking into empty timeline grid space.
-- **Full Show-Timeline Persistence**: Added complete `.jdmx` project serialization (`TimelineDataDto`, `TimelineTrackDto`) for imported audio songs, active song reference, grid snap settings, all tracks, mute/solo states, heights, clip start times/durations, scene clips, and custom clip colors.
-- **Automatic Waveform Recovery & Auto-Save**: Existing audio files are automatically re-analyzed asynchronously when opening a `.jdmx` project, and any timeline changes trigger automatic background saving.
+- **Live Stage Fixture Icon Synchronization**: Added real-time DMX buffer synchronization (`FixtureVisualState` & `DmxService.computeVisualState`) with coalesced UI updates so all 2D stage fixture icons and the active control dock reflect changes from LightDesk faders, scenes, chasers, live matrix, timeline, blackout, and external MIDI/Art-Net inputs.
+- **Built-in QXF Fixture Profiles**: Bundled QXF profiles for `Cameo FLAT PRO 7`, `EUROLIGHT DMX-Gigastrobe`, `INVOLIGHT COBPAR65T`, `COBPAR70WH`, `COBPAR90T/BK`, and `COBPAR100W`, plus automatic discovery of `~/QLC+/Fixtures`.
+- **Live Matrix Drag & Drop, Momentary Flash & MIDI Learn**: Added drag-and-drop assignment of scenes/chasers/cuelists onto matrix slots with dynamic grid expansion, momentary flash trigger mode, and a MIDI Learn context menu with hover submenu and MIDI hold triggers.
+- **Timeline Clip Delete Context Menu & Full Persistence**: Added right-click clip deletion keeping source scenes/audio intact, complete `.jdmx` timeline serialization (`TimelineDataDto`, `TimelineTrackDto`), and automatic waveform recovery.
 
 ---
 

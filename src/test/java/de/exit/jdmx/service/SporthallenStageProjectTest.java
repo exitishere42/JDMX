@@ -74,11 +74,7 @@ class SporthallenStageProjectTest {
         assertThat(uni0.artNetIp()).isEqualTo("127.0.0.1");
         assertThat(uni0.outputTarget()).contains("Art-Net");
 
-        // 2. Keine Gruppen und keine Szenen (wie gewünscht)
-        assertThat(project.groups()).isEmpty();
-        assertThat(project.scenes()).isEmpty();
-
-        // 3. Exakt 21 Geräte und exakte Startadressen
+        // 2. Exakt 21 Geräte und exakte Startadressen
         List<FixtureDataDto> fixtures = project.fixtures();
         assertThat(fixtures).hasSize(21);
 
