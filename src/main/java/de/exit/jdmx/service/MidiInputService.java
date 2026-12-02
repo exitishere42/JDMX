@@ -59,16 +59,20 @@ public class MidiInputService {
      * Öffnet alle verfügbaren MIDI-Eingangsgeräte und registriert den Receiver.
      */
     public synchronized void startListening() {
-        if (initialized) {
-            return;
-        }
+        refreshDevices();
+    }
+
+    /**
+     * Sucht nach neuen, noch nicht geöffneten MIDI-Eingangsgeräten und hängt den Receiver an.
+     */
+    public synchronized void refreshDevices() {
         initialized = true;
         try {
             MidiDevice.Info[] infos = MidiSystem.getMidiDeviceInfo();
             for (MidiDevice.Info info : infos) {
                 try {
                     MidiDevice device = MidiSystem.getMidiDevice(info);
-                    if (device.getMaxTransmitters() != 0) {
+                    if (device.getMaxTransmitters() != 0 && !openedDevices.contains(device)) {
                         if (!device.isOpen()) {
                             device.open();
                         }
@@ -121,6 +125,7 @@ public class MidiInputService {
      * @param onLearned   Callback, sobald ein MIDI-Signal gelernt wurde
      */
     public synchronized void startLearn(int buttonIndex, Consumer<MidiBinding> onLearned) {
+        refreshDevices();
         this.learningButtonIndex = buttonIndex;
         this.learnCallback = onLearned;
         AppLogger.info("[MIDI-LEARN] Warte auf MIDI-Signal für Button " + buttonIndex);
