@@ -38,7 +38,7 @@ public class MatrixWorkspaceView extends SplitPane {
     public static final double DEFAULT_HORIZONTAL_RATIO = 0.78;
 
     /** Kantenlänge der quadratischen Matrix-Buttons in Pixeln. */
-    public static final double BUTTON_SIZE = 80.0;
+    public static final double BUTTON_SIZE = 96.0;
 
     /** Abstand zwischen den Buttons im Raster in Pixeln. */
     public static final double GRID_GAP = 10.0;

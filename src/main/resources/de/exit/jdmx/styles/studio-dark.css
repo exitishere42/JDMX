@@ -793,8 +793,8 @@ PopupRoot {
     -fx-background-color: #1E1E1E;
     -fx-border-color: #323232;
     -fx-border-width: 1px;
-    -fx-background-radius: 16px;
-    -fx-border-radius: 16px;
+    -fx-background-radius: 10px;
+    -fx-border-radius: 10px;
     -fx-cursor: hand;
 }
 
