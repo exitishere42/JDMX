@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.40.0-SNAPSHOT] - unreleased
+
+### Added
+- Ongoing development for the next release cycle.
+
+---
+
 ## [0.39.0] - 2026-12-02
 
 ### Added
