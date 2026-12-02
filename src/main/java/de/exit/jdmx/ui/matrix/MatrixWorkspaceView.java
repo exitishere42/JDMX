@@ -14,6 +14,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 
@@ -37,26 +38,26 @@ public class MatrixWorkspaceView extends SplitPane {
     /** Standard-Teilung des horizontalen Haupt-Splitters (78% Hauptbereich, 22% Explorer). */
     public static final double DEFAULT_HORIZONTAL_RATIO = 0.78;
 
-    /** Kantenlänge der quadratischen Matrix-Buttons in Pixeln. */
+    /** Kantenlänge der quadratischen Matrix-Slots in Pixeln. */
     public static final double BUTTON_SIZE = 96.0;
 
-    /** Abstand zwischen den Buttons im Raster in Pixeln. */
+    /** Abstand zwischen den Slots im Raster in Pixeln. */
     public static final double GRID_GAP = 10.0;
 
-    /** Standardmäßige Spaltenanzahl des Rasters. */
-    public static final int DEFAULT_COLS = 2;
-
-    /** Standardmäßige Zeilenanzahl des Rasters. */
-    public static final int DEFAULT_ROWS = 2;
+    /** Außenabstand des Rasters in Pixeln. */
+    public static final double GRID_PADDING = 16.0;
 
     private final MatrixService matrixService;
     private final ProjectExplorerService explorerService;
 
     private final StackPane mainArea;
-    private final GridPane buttonGrid;
-    private final List<Button> matrixButtons = new ArrayList<>();
+    private final GridPane slotGrid;
+    private final List<Region> slotNodes = new ArrayList<>();
     private final ProjectExplorerView projectExplorerView;
     private final Button btnExpandProjectExplorer;
+
+    private int currentCols = -1;
+    private int currentRows = -1;
 
     private double lastExpandedRatio = DEFAULT_HORIZONTAL_RATIO;
     private boolean isCollapsed = false;
@@ -87,13 +88,22 @@ public class MatrixWorkspaceView extends SplitPane {
         setOrientation(Orientation.HORIZONTAL);
         getStyleClass().add("matrix-workspace-view");
 
-        // 1. Linker Hauptbereich: Sauberer, vollflächiger Arbeitsbereich mit 2x2 Button-Raster
+        // 1. Linker Hauptbereich: Vollflächiges Outline-Raster auf sauberer Fläche
         this.mainArea = new StackPane();
         mainArea.setStyle("-fx-background-color: " + StudioTheme.HEX_BG_BASE + ";");
 
-        this.buttonGrid = createButtonGrid(DEFAULT_ROWS, DEFAULT_COLS);
-        StackPane.setAlignment(buttonGrid, Pos.TOP_LEFT);
-        mainArea.getChildren().add(buttonGrid);
+        this.slotGrid = new GridPane();
+        slotGrid.setHgap(GRID_GAP);
+        slotGrid.setVgap(GRID_GAP);
+        slotGrid.setPadding(new Insets(GRID_PADDING));
+        slotGrid.getStyleClass().add("matrix-slot-grid");
+        StackPane.setAlignment(slotGrid, Pos.TOP_LEFT);
+        mainArea.getChildren().add(slotGrid);
+
+        mainArea.widthProperty().addListener((obs, oldW, newW) ->
+                updateSlotGridForSize(newW.doubleValue(), mainArea.getHeight()));
+        mainArea.heightProperty().addListener((obs, oldH, newH) ->
+                updateSlotGridForSize(mainArea.getWidth(), newH.doubleValue()));
 
         // Ausklapp-Button an der rechten Kante des Hauptbereichs vorbereiten
         this.btnExpandProjectExplorer = new Button();
@@ -205,49 +215,57 @@ public class MatrixWorkspaceView extends SplitPane {
     }
 
     /**
-     * Erstellt das quadratische Button-Raster mit den angegebenen Zeilen und Spalten.
+     * Berechnet die Anzahl passender Spalten und Zeilen für die angegebene Flächengröße
+     * und baut das Outline-Raster bei Änderung neu auf.
      *
-     * @param rows Anzahl der Zeilen
-     * @param cols Anzahl der Spalten
-     * @return das konfigurierte {@link GridPane}
+     * @param width  verfügbare Breite in Pixeln
+     * @param height verfügbare Höhe in Pixeln
      */
-    private GridPane createButtonGrid(int rows, int cols) {
-        GridPane grid = new GridPane();
-        grid.setHgap(GRID_GAP);
-        grid.setVgap(GRID_GAP);
-        grid.setPadding(new Insets(16));
-        grid.getStyleClass().add("matrix-button-grid");
+    public void updateSlotGridForSize(double width, double height) {
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        int cols = Math.max(0, (int) Math.floor((width - (2 * GRID_PADDING) + GRID_GAP) / (BUTTON_SIZE + GRID_GAP)));
+        int rows = Math.max(0, (int) Math.floor((height - (2 * GRID_PADDING) + GRID_GAP) / (BUTTON_SIZE + GRID_GAP)));
+
+        if (cols == currentCols && rows == currentRows) {
+            return;
+        }
+
+        currentCols = cols;
+        currentRows = rows;
+        slotGrid.getChildren().clear();
+        slotNodes.clear();
 
         for (int row = 0; row < rows; row++) {
             for (int col = 0; col < cols; col++) {
-                Button padButton = new Button();
-                padButton.setPrefSize(BUTTON_SIZE, BUTTON_SIZE);
-                padButton.setMinSize(BUTTON_SIZE, BUTTON_SIZE);
-                padButton.setMaxSize(BUTTON_SIZE, BUTTON_SIZE);
-                padButton.getStyleClass().add("matrix-pad-btn");
-                matrixButtons.add(padButton);
-                grid.add(padButton, col, row);
+                Region slotOutline = new Region();
+                slotOutline.setPrefSize(BUTTON_SIZE, BUTTON_SIZE);
+                slotOutline.setMinSize(BUTTON_SIZE, BUTTON_SIZE);
+                slotOutline.setMaxSize(BUTTON_SIZE, BUTTON_SIZE);
+                slotOutline.getStyleClass().add("matrix-slot-outline");
+                slotNodes.add(slotOutline);
+                slotGrid.add(slotOutline, col, row);
             }
         }
-        return grid;
     }
 
     /**
-     * Gibt das Button-Raster zurück.
+     * Gibt das Outline-Raster zurück.
      *
      * @return das {@link GridPane}
      */
-    public GridPane getButtonGrid() {
-        return buttonGrid;
+    public GridPane getSlotGrid() {
+        return slotGrid;
     }
 
     /**
-     * Gibt eine unveränderliche Liste aller Matrix-Buttons im Raster zurück.
+     * Gibt eine unveränderliche Liste aller gerenderten Outline-Slots zurück.
      *
-     * @return Liste der {@link Button}-Instanzen
+     * @return Liste der {@link Region}-Slots
      */
-    public List<Button> getMatrixButtons() {
-        return Collections.unmodifiableList(matrixButtons);
+    public List<Region> getSlotNodes() {
+        return Collections.unmodifiableList(slotNodes);
     }
 
     /**

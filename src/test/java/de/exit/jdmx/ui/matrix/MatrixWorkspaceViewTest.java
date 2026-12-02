@@ -88,8 +88,8 @@ class MatrixWorkspaceViewTest {
     }
 
     @Test
-    @DisplayName("MatrixWorkspaceView zeigt ein 2x2 Raster mit 4 quadratischen Buttons an")
-    void testTwoByTwoButtonGrid() {
+    @DisplayName("MatrixWorkspaceView berechnet und rendert das vollflächige Outline-Raster dynamisch")
+    void testDynamicOutlineGrid() {
         DmxService dmxService = Mockito.mock(DmxService.class);
         SceneService sceneService = Mockito.mock(SceneService.class);
         ChaserService chaserService = Mockito.mock(ChaserService.class);
@@ -98,12 +98,14 @@ class MatrixWorkspaceViewTest {
 
         MatrixWorkspaceView workspace = new MatrixWorkspaceView(matrixService, explorerService);
 
-        assertThat(workspace.getButtonGrid()).isNotNull();
-        assertThat(workspace.getMatrixButtons()).hasSize(4);
-        workspace.getMatrixButtons().forEach(btn -> {
-            assertThat(btn.getPrefWidth()).isEqualTo(MatrixWorkspaceView.BUTTON_SIZE);
-            assertThat(btn.getPrefHeight()).isEqualTo(MatrixWorkspaceView.BUTTON_SIZE);
-            assertThat(btn.getStyleClass()).contains("matrix-pad-btn");
+        assertThat(workspace.getSlotGrid()).isNotNull();
+        // Berechnung für 500x300 px Fläche: (500 - 32 + 10) / 106 = 4 Spalten, (300 - 32 + 10) / 106 = 2 Zeilen
+        workspace.updateSlotGridForSize(500.0, 300.0);
+        assertThat(workspace.getSlotNodes()).hasSize(8);
+        workspace.getSlotNodes().forEach(slot -> {
+            assertThat(slot.getPrefWidth()).isEqualTo(MatrixWorkspaceView.BUTTON_SIZE);
+            assertThat(slot.getPrefHeight()).isEqualTo(MatrixWorkspaceView.BUTTON_SIZE);
+            assertThat(slot.getStyleClass()).contains("matrix-slot-outline");
         });
     }
 }

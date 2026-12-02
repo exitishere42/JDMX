@@ -789,23 +789,12 @@ PopupRoot {
     -fx-padding: 0;
 }
 
-.matrix-pad-btn {
-    -fx-background-color: #1E1E1E;
-    -fx-border-color: #323232;
+.matrix-slot-outline {
+    -fx-background-color: transparent;
+    -fx-border-color: #27272A;
     -fx-border-width: 1px;
     -fx-background-radius: 10px;
     -fx-border-radius: 10px;
-    -fx-cursor: hand;
-}
-
-.matrix-pad-btn:hover {
-    -fx-background-color: #2C2C2C;
-    -fx-border-color: #4A4A4A;
-}
-
-.matrix-pad-btn:pressed {
-    -fx-background-color: #343434;
-    -fx-border-color: #6B7280;
 }
 
 .split-pane {
