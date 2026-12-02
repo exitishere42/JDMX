@@ -2,11 +2,14 @@ package de.exit.jdmx.ui.stage;
 
 import de.exit.jdmx.core.model.ExplorerItem;
 import de.exit.jdmx.core.model.ExplorerItemType;
+import de.exit.jdmx.core.model.FixtureInstance;
+import de.exit.jdmx.core.model.FixtureVisualState;
 import de.exit.jdmx.service.ChaserService;
 import de.exit.jdmx.service.DmxService;
 import de.exit.jdmx.service.ProjectExplorerService;
 import de.exit.jdmx.service.SceneService;
 import de.exit.jdmx.ui.icon.LucideIcon;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
@@ -20,6 +23,9 @@ import javafx.scene.paint.Color;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Der primäre Arbeitsbereich von Tab 1 (Stage & Fixtures).
@@ -61,6 +67,10 @@ public class StageWorkspaceView extends SplitPane {
 
     private double lastExpandedRatio = DEFAULT_HORIZONTAL_RATIO;
     private boolean isCollapsed = false;
+    private volatile boolean isUpdatingDmxFromDock = false;
+    private final Set<Integer> dirtyUniverses = ConcurrentHashMap.newKeySet();
+    private final AtomicBoolean uiSyncPending = new AtomicBoolean(false);
+    private final DmxService.ChannelChangeListener dmxChannelListener = (uniIdx, channel, value) -> onDmxChannelChanged(uniIdx);
 
     public StageWorkspaceView() {
         this(new ProjectExplorerService(), null, null, null);
@@ -148,6 +158,7 @@ public class StageWorkspaceView extends SplitPane {
 
         // 4. Reaktive Synchronisation zwischen Steuerungs-Dock und selektierten Scheinwerfern
         setupControlDockBinding();
+        attachDmxListener(this.dmxService);
     }
 
     private boolean isSyncing = false;
@@ -155,11 +166,16 @@ public class StageWorkspaceView extends SplitPane {
     private void setupControlDockBinding() {
         // Dimmer-Änderung per Taster (Lumos, Nox, QuickButtons) oder Slider übertragen
         java.util.function.DoubleConsumer applyDimmerToFixtures = d -> {
-            for (StageFixtureNode node : stageCanvasView.getActiveControlledFixtures()) {
-                node.setDimmer(d);
-                if (dmxService != null && node.getItem() != null && node.getItem().getFixtureInstance() != null) {
-                    dmxService.setIntensity(node.getItem().getFixtureInstance(), d);
+            isUpdatingDmxFromDock = true;
+            try {
+                for (StageFixtureNode node : stageCanvasView.getActiveControlledFixtures()) {
+                    node.setDimmer(d);
+                    if (dmxService != null && node.getItem() != null && node.getItem().getFixtureInstance() != null) {
+                        dmxService.setIntensity(node.getItem().getFixtureInstance(), d);
+                    }
                 }
+            } finally {
+                isUpdatingDmxFromDock = false;
             }
         };
 
@@ -178,26 +194,36 @@ public class StageWorkspaceView extends SplitPane {
             if (isSyncing) return;
             double strobeHz = newVal.doubleValue();
             boolean active = strobeHz > 0.0;
-            for (StageFixtureNode node : stageCanvasView.getActiveControlledFixtures()) {
-                if (node.hasStrobe()) {
-                    node.setStrobing(active);
+            isUpdatingDmxFromDock = true;
+            try {
+                for (StageFixtureNode node : stageCanvasView.getActiveControlledFixtures()) {
+                    if (node.hasStrobe()) {
+                        node.setStrobing(active);
+                    }
+                    if (dmxService != null && node.getItem() != null && node.getItem().getFixtureInstance() != null) {
+                        dmxService.setStrobe(node.getItem().getFixtureInstance(), strobeHz);
+                    }
                 }
-                if (dmxService != null && node.getItem() != null && node.getItem().getFixtureInstance() != null) {
-                    dmxService.setStrobe(node.getItem().getFixtureInstance(), strobeHz);
-                }
+            } finally {
+                isUpdatingDmxFromDock = false;
             }
         });
 
         // Farb-Änderung im Dock auf Scheinwerfer und DMX-Kanäle übertragen
         controlDock.getColorModule().selectedColorProperty().addListener((obs, oldVal, newVal) -> {
             if (isSyncing || newVal == null) return;
-            for (StageFixtureNode node : stageCanvasView.getActiveControlledFixtures()) {
-                if (node.hasColorChannels()) {
-                    node.setColor(newVal);
+            isUpdatingDmxFromDock = true;
+            try {
+                for (StageFixtureNode node : stageCanvasView.getActiveControlledFixtures()) {
+                    if (node.hasColorChannels()) {
+                        node.setColor(newVal);
+                    }
+                    if (dmxService != null && node.getItem() != null && node.getItem().getFixtureInstance() != null) {
+                        dmxService.setColor(node.getItem().getFixtureInstance(), newVal);
+                    }
                 }
-                if (dmxService != null && node.getItem() != null && node.getItem().getFixtureInstance() != null) {
-                    dmxService.setColor(node.getItem().getFixtureInstance(), newVal);
-                }
+            } finally {
+                isUpdatingDmxFromDock = false;
             }
         });
 
@@ -206,13 +232,18 @@ public class StageWorkspaceView extends SplitPane {
             if (isSyncing) return;
             double pan = controlDock.getPositionModule().getPanSlider().getValue() / 100.0;
             double tilt = controlDock.getPositionModule().getTiltSlider().getValue() / 100.0;
-            for (StageFixtureNode node : stageCanvasView.getActiveControlledFixtures()) {
-                if (node.hasPanTilt()) {
-                    node.setPosition(pan, tilt);
+            isUpdatingDmxFromDock = true;
+            try {
+                for (StageFixtureNode node : stageCanvasView.getActiveControlledFixtures()) {
+                    if (node.hasPanTilt()) {
+                        node.setPosition(pan, tilt);
+                    }
+                    if (dmxService != null && node.getItem() != null && node.getItem().getFixtureInstance() != null) {
+                        dmxService.setPosition(node.getItem().getFixtureInstance(), pan, tilt);
+                    }
                 }
-                if (dmxService != null && node.getItem() != null && node.getItem().getFixtureInstance() != null) {
-                    dmxService.setPosition(node.getItem().getFixtureInstance(), pan, tilt);
-                }
+            } finally {
+                isUpdatingDmxFromDock = false;
             }
         };
 
@@ -415,7 +446,81 @@ public class StageWorkspaceView extends SplitPane {
     }
 
     public void setDmxService(DmxService dmxService) {
+        if (this.dmxService != null) {
+            this.dmxService.removeChannelChangeListener(dmxChannelListener);
+        }
         this.dmxService = dmxService;
+        attachDmxListener(this.dmxService);
+        syncAllFixturesFromDmx();
+    }
+
+    private void attachDmxListener(DmxService service) {
+        if (service != null) {
+            service.addChannelChangeListener(dmxChannelListener);
+        }
+    }
+
+    private void onDmxChannelChanged(int universeIndex) {
+        if (isUpdatingDmxFromDock) {
+            return;
+        }
+        dirtyUniverses.add(universeIndex);
+        if (uiSyncPending.compareAndSet(false, true)) {
+            Platform.runLater(this::flushPendingDmxSync);
+        }
+    }
+
+    /**
+     * Überträgt gebündelt alle ausstehenden DMX-Kanaländerungen auf die betroffenen
+     * {@link StageFixtureNode}-Icons sowie das aktive {@link DeviceControlDock}.
+     */
+    private void flushPendingDmxSync() {
+        uiSyncPending.set(false);
+        if (dmxService == null || dirtyUniverses.isEmpty()) {
+            return;
+        }
+        Set<Integer> unisToSync = Set.copyOf(dirtyUniverses);
+        dirtyUniverses.removeAll(unisToSync);
+
+        for (StageFixtureNode node : stageCanvasView.getPlacedFixtures()) {
+            FixtureInstance inst = node.getItem() != null ? node.getItem().getFixtureInstance() : null;
+            if (inst != null && unisToSync.contains(inst.getUniverse() - 1)) {
+                FixtureVisualState state = dmxService.computeVisualState(inst);
+                node.applyVisualState(state);
+            }
+        }
+
+        List<StageFixtureNode> active = stageCanvasView.getActiveControlledFixtures();
+        if (!active.isEmpty()) {
+            StageFixtureNode primary = active.get(0);
+            FixtureInstance inst = primary.getItem() != null ? primary.getItem().getFixtureInstance() : null;
+            if (inst != null && unisToSync.contains(inst.getUniverse() - 1)) {
+                syncDockToFixture(primary);
+            }
+        }
+    }
+
+    /**
+     * Synchronisiert alle aktuell auf der Bühne platzierten Scheinwerfer-Icons
+     * initial mit dem aktuellen DMX-Zustand aus {@link DmxService}.
+     */
+    public void syncAllFixturesFromDmx() {
+        if (dmxService == null) {
+            return;
+        }
+        for (StageFixtureNode node : stageCanvasView.getPlacedFixtures()) {
+            syncNodeFromDmx(node);
+        }
+    }
+
+    private void syncNodeFromDmx(StageFixtureNode node) {
+        if (dmxService == null || node == null || node.getItem() == null) {
+            return;
+        }
+        FixtureInstance inst = node.getItem().getFixtureInstance();
+        if (inst != null) {
+            node.applyVisualState(dmxService.computeVisualState(inst));
+        }
     }
 
     public SceneService getSceneService() {

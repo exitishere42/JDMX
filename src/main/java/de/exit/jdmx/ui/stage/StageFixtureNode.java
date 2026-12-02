@@ -542,6 +542,25 @@ public class StageFixtureNode extends Pane {
     }
 
     /**
+     * Übernimmt einen vollständig berechneten visuellen Zustand aus dem DMX-Service
+     * und aktualisiert Linsenfarbe, Helligkeit, Strobe und Position in einem Schritt.
+     *
+     * @param state Der berechnete {@link de.exit.jdmx.core.model.FixtureVisualState}
+     */
+    public void applyVisualState(de.exit.jdmx.core.model.FixtureVisualState state) {
+        if (state == null) {
+            return;
+        }
+        this.dimmer = state.dimmer();
+        this.baseColor = state.color();
+        this.strobing = state.strobing();
+        if (panTiltSupported) {
+            setPosition(state.pan(), state.tilt());
+        }
+        updateLensColor();
+    }
+
+    /**
      * Setzt die Basisfarbe des Scheinwerfers.
      *
      * @param color Gewünschte Lichtfarbe

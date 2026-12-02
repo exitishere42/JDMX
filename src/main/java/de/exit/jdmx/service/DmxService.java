@@ -6,6 +6,7 @@ import de.exit.jdmx.core.log.AppLogger;
 import de.exit.jdmx.core.model.ChannelDefinition;
 import de.exit.jdmx.core.model.ChannelType;
 import de.exit.jdmx.core.model.FixtureInstance;
+import de.exit.jdmx.core.model.FixtureVisualState;
 import de.exit.jdmx.core.model.UniverseConfig;
 import javafx.scene.paint.Color;
 
@@ -545,6 +546,146 @@ public class DmxService implements AutoCloseable {
                 }
             }
         }
+    }
+
+    /**
+     * Berechnet den aktuellen visuellen Zustand eines Scheinwerfers (Helligkeit, Farbe,
+     * Strobe und Pan/Tilt-Position) direkt aus dem Live-DMX-Buffer des zugehörigen Universums.
+     *
+     * @param fixture Die auszuwertende Scheinwerfer-Instanz (darf {@code null} sein)
+     * @return Unveränderlicher {@link FixtureVisualState} für die Bühnenvisualisierung
+     */
+    public FixtureVisualState computeVisualState(FixtureInstance fixture) {
+        if (fixture == null || fixture.getActiveMode() == null) {
+            return FixtureVisualState.off();
+        }
+        int uniIdx = fixture.getUniverse() - 1;
+        if (uniIdx < 0 || uniIdx >= UNIVERSE_COUNT) {
+            return FixtureVisualState.off();
+        }
+
+        DmxUniverse universe = universes[uniIdx];
+        int startAddress = fixture.getStartAddress();
+
+        boolean hasDimmer = false;
+        double dimmerVal = 0.0;
+        boolean hasColorChannels = false;
+        double red = 0.0;
+        double green = 0.0;
+        double blue = 0.0;
+        double white = 0.0;
+        double amber = 0.0;
+        boolean strobing = false;
+
+        boolean hasPan = false;
+        boolean hasPanFine = false;
+        int panCoarse = 128;
+        int panFine = 0;
+
+        boolean hasTilt = false;
+        boolean hasTiltFine = false;
+        int tiltCoarse = 128;
+        int tiltFine = 0;
+
+        for (ChannelDefinition ch : fixture.getActiveMode().getChannels()) {
+            int absAddr = startAddress + ch.index() - 1;
+            if (absAddr < 1 || absAddr > DmxUniverse.CHANNEL_COUNT) {
+                continue;
+            }
+            int val = universe.getChannel(absAddr);
+            switch (ch.type()) {
+                case DIMMER -> {
+                    hasDimmer = true;
+                    dimmerVal = Math.max(dimmerVal, val / 255.0);
+                }
+                case RED -> {
+                    hasColorChannels = true;
+                    red = Math.max(red, val / 255.0);
+                }
+                case GREEN -> {
+                    hasColorChannels = true;
+                    green = Math.max(green, val / 255.0);
+                }
+                case BLUE -> {
+                    hasColorChannels = true;
+                    blue = Math.max(blue, val / 255.0);
+                }
+                case WHITE -> {
+                    hasColorChannels = true;
+                    white = Math.max(white, val / 255.0);
+                }
+                case AMBER -> {
+                    hasColorChannels = true;
+                    amber = Math.max(amber, val / 255.0);
+                }
+                case SHUTTER -> {
+                    String lower = ch.name().toLowerCase(Locale.ROOT);
+                    if (lower.contains("strobe") || lower.contains("flash")) {
+                        if (val > 0) {
+                            strobing = true;
+                        }
+                    } else if (val > 0 && val < 255) {
+                        strobing = true;
+                    }
+                }
+                case PAN -> {
+                    hasPan = true;
+                    panCoarse = val;
+                }
+                case PAN_FINE -> {
+                    hasPanFine = true;
+                    panFine = val;
+                }
+                case TILT -> {
+                    hasTilt = true;
+                    tiltCoarse = val;
+                }
+                case TILT_FINE -> {
+                    hasTiltFine = true;
+                    tiltFine = val;
+                }
+                default -> {
+                }
+            }
+        }
+
+        double rawR = red + white + amber;
+        double rawG = green + white + (amber * 0.75);
+        double rawB = blue + white;
+        double maxColor = Math.max(rawR, Math.max(rawG, rawB));
+
+        double effectiveDimmer;
+        Color effectiveColor;
+
+        if (hasColorChannels) {
+            if (hasDimmer) {
+                effectiveDimmer = dimmerVal;
+                if (maxColor > 0.0) {
+                    effectiveColor = Color.color(clamp(rawR, 0.0, 1.0), clamp(rawG, 0.0, 1.0), clamp(rawB, 0.0, 1.0));
+                } else {
+                    effectiveColor = Color.BLACK;
+                }
+            } else {
+                effectiveDimmer = clamp(maxColor, 0.0, 1.0);
+                if (maxColor > 0.0) {
+                    effectiveColor = Color.color(
+                            clamp(rawR / maxColor, 0.0, 1.0),
+                            clamp(rawG / maxColor, 0.0, 1.0),
+                            clamp(rawB / maxColor, 0.0, 1.0)
+                    );
+                } else {
+                    effectiveColor = Color.WHITE;
+                }
+            }
+        } else {
+            effectiveDimmer = hasDimmer ? dimmerVal : 0.0;
+            effectiveColor = Color.WHITE;
+        }
+
+        double pan = !hasPan ? 0.5 : (hasPanFine ? ((panCoarse << 8) | panFine) / 65535.0 : panCoarse / 255.0);
+        double tilt = !hasTilt ? 0.5 : (hasTiltFine ? ((tiltCoarse << 8) | tiltFine) / 65535.0 : tiltCoarse / 255.0);
+
+        return new FixtureVisualState(effectiveDimmer, effectiveColor, strobing, pan, tilt);
     }
 
     private static double clamp(double value, double min, double max) {

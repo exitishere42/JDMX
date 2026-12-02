@@ -69,6 +69,7 @@ public class StageCanvasView extends StackPane {
     private Runnable onFixtureMoveStarted;
     private Runnable onFixturesDeleted;
     private Consumer<StageFixtureNode> onFixtureSelected;
+    private Consumer<StageFixtureNode> onFixtureNodeAdded;
     private Runnable onSelectionCleared;
 
     // Zustand für Kamera-Verschiebung (Pan) mit mittlerer Maustaste
@@ -466,6 +467,9 @@ public class StageCanvasView extends StackPane {
         placedFixtures.add(node);
         stageSurface.getChildren().add(node);
         selectionRect.toFront();
+        if (onFixtureNodeAdded != null) {
+            onFixtureNodeAdded.accept(node);
+        }
     }
 
     /**
@@ -649,6 +653,15 @@ public class StageCanvasView extends StackPane {
 
     public void setOnFixtureSelected(Consumer<StageFixtureNode> onFixtureSelected) {
         this.onFixtureSelected = onFixtureSelected;
+    }
+
+    /**
+     * Registriert einen Callback für neu zur Bühne hinzugefügte {@link StageFixtureNode}-Elemente.
+     *
+     * @param onFixtureNodeAdded Callback mit dem hinzugefügten Knoten
+     */
+    public void setOnFixtureNodeAdded(Consumer<StageFixtureNode> onFixtureNodeAdded) {
+        this.onFixtureNodeAdded = onFixtureNodeAdded;
     }
 
     public Consumer<StageFixtureNode> getOnFixtureSelected() {

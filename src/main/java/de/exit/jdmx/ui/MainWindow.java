@@ -966,6 +966,7 @@ public class MainWindow extends StackPane {
                 explorer.addItemToFolder(ProjectExplorerService.FOLDER_DEVICES_ID, item);
                 canvas.placeFixture(item, fDto.stageX(), fDto.stageY());
             }
+            stageWorkspaceView.syncAllFixturesFromDmx();
         }
 
         // 3. Gerätegruppen wiederherstellen
