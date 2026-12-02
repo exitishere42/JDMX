@@ -1,0 +1,206 @@
+package de.exit.jdmx.service;
+
+import de.exit.jdmx.core.log.AppLogger;
+
+import javax.sound.midi.MidiDevice;
+import javax.sound.midi.MidiMessage;
+import javax.sound.midi.MidiSystem;
+import javax.sound.midi.Receiver;
+import javax.sound.midi.ShortMessage;
+import javax.sound.midi.Transmitter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+
+/**
+ * Verwaltet den MIDI-Eingang für die Button Matrix (MIDI Learn und Hold-Trigger).
+ * <p>
+ * Öffnet verfügbare MIDI-Eingangsgeräte über {@code javax.sound.midi}, lernt auf Wunsch
+ * eingehende Note-On- oder Control-Change-Signale für einen Matrix-Button und steuert
+ * im Live-Betrieb die Hold-Funktion (Drücken = {@code pressButton}, Loslassen = {@code releaseButton}).
+ * </p>
+ */
+public class MidiInputService {
+
+    /**
+     * Eindeutige Kennung eines gelernten MIDI-Steuerelements.
+     *
+     * @param isControlChange {@code true} bei Control Change (CC), {@code false} bei Note On/Off
+     * @param channel         MIDI-Kanal (0-15)
+     * @param data1           Noten-Nummer oder CC-Nummer (0-127)
+     */
+    public record MidiBinding(boolean isControlChange, int channel, int data1) {
+    }
+
+    private final MatrixService matrixService;
+    private final Map<MidiBinding, Integer> bindingToButton = new ConcurrentHashMap<>();
+    private final Map<Integer, MidiBinding> buttonToBinding = new ConcurrentHashMap<>();
+    private final List<MidiDevice> openedDevices = new ArrayList<>();
+
+    private volatile Integer learningButtonIndex = null;
+    private volatile Consumer<MidiBinding> learnCallback = null;
+    private volatile boolean initialized = false;
+
+    /**
+     * Erstellt einen neuen {@link MidiInputService}.
+     *
+     * @param matrixService der {@link MatrixService} für Button-Aktionen (darf nicht {@code null} sein)
+     */
+    public MidiInputService(MatrixService matrixService) {
+        this.matrixService = Objects.requireNonNull(matrixService, "matrixService darf nicht null sein");
+    }
+
+    /**
+     * Öffnet alle verfügbaren MIDI-Eingangsgeräte und registriert den Receiver.
+     */
+    public synchronized void startListening() {
+        if (initialized) {
+            return;
+        }
+        initialized = true;
+        try {
+            MidiDevice.Info[] infos = MidiSystem.getMidiDeviceInfo();
+            for (MidiDevice.Info info : infos) {
+                try {
+                    MidiDevice device = MidiSystem.getMidiDevice(info);
+                    if (device.getMaxTransmitters() != 0) {
+                        if (!device.isOpen()) {
+                            device.open();
+                        }
+                        Transmitter transmitter = device.getTransmitter();
+                        transmitter.setReceiver(new Receiver() {
+                            @Override
+                            public void send(MidiMessage message, long timeStamp) {
+                                if (message instanceof ShortMessage sm) {
+                                    processShortMessage(sm.getCommand(), sm.getChannel(), sm.getData1(), sm.getData2());
+                                }
+                            }
+
+                            @Override
+                            public void close() {
+                                // Keine Aktion nötig
+                            }
+                        });
+                        openedDevices.add(device);
+                        AppLogger.info("[MIDI] Eingang geöffnet: " + info.getName());
+                    }
+                } catch (Exception ex) {
+                    AppLogger.warn("[MIDI] Gerät konnte nicht geöffnet werden (" + info.getName() + "): " + ex.getMessage());
+                }
+            }
+        } catch (Exception ex) {
+            AppLogger.warn("[MIDI] MIDI-Subsystem nicht verfügbar: " + ex.getMessage());
+        }
+    }
+
+    /**
+     * Schließt alle geöffneten MIDI-Eingangsgeräte.
+     */
+    public synchronized void stopListening() {
+        for (MidiDevice device : openedDevices) {
+            try {
+                if (device.isOpen()) {
+                    device.close();
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        openedDevices.clear();
+        initialized = false;
+    }
+
+    /**
+     * Startet den MIDI-Learn-Modus für einen bestimmten Matrix-Button.
+     *
+     * @param buttonIndex der Index des Matrix-Buttons
+     * @param onLearned   Callback, sobald ein MIDI-Signal gelernt wurde
+     */
+    public synchronized void startLearn(int buttonIndex, Consumer<MidiBinding> onLearned) {
+        this.learningButtonIndex = buttonIndex;
+        this.learnCallback = onLearned;
+        AppLogger.info("[MIDI-LEARN] Warte auf MIDI-Signal für Button " + buttonIndex);
+    }
+
+    /**
+     * Bricht einen aktiven MIDI-Learn-Vorgang ab.
+     */
+    public synchronized void cancelLearn() {
+        this.learningButtonIndex = null;
+        this.learnCallback = null;
+    }
+
+    /**
+     * Gibt an, ob aktuell ein MIDI-Learn-Vorgang läuft.
+     *
+     * @return {@code true}, wenn MIDI Learn aktiv ist
+     */
+    public boolean isLearning() {
+        return learningButtonIndex != null;
+    }
+
+    /**
+     * Liefert das gelernte MIDI-Binding für einen Button.
+     *
+     * @param buttonIndex der Button-Index
+     * @return Optional mit {@link MidiBinding}
+     */
+    public Optional<MidiBinding> getBindingForButton(int buttonIndex) {
+        return Optional.ofNullable(buttonToBinding.get(buttonIndex));
+    }
+
+    /**
+     * Verarbeitet eine eingehende MIDI-ShortMessage (Note On/Off oder Control Change).
+     *
+     * @param command MIDI-Command (z. B. {@link ShortMessage#NOTE_ON})
+     * @param channel MIDI-Kanal (0-15)
+     * @param data1   Note- oder CC-Nummer
+     * @param data2   Velocity oder CC-Wert
+     */
+    public void processShortMessage(int command, int channel, int data1, int data2) {
+        boolean isNoteOn = command == ShortMessage.NOTE_ON && data2 > 0;
+        boolean isNoteOff = command == ShortMessage.NOTE_OFF || (command == ShortMessage.NOTE_ON && data2 == 0);
+        boolean isCc = command == ShortMessage.CONTROL_CHANGE;
+
+        if (!isNoteOn && !isNoteOff && !isCc) {
+            return;
+        }
+
+        // 1. MIDI Learn aktiv?
+        Integer targetButton = this.learningButtonIndex;
+        if (targetButton != null && (isNoteOn || (isCc && data2 >= 64))) {
+            MidiBinding binding = new MidiBinding(isCc, channel, data1);
+            synchronized (this) {
+                if (this.learningButtonIndex != null) {
+                    MidiBinding oldBinding = buttonToBinding.put(targetButton, binding);
+                    if (oldBinding != null) {
+                        bindingToButton.remove(oldBinding);
+                    }
+                    bindingToButton.put(binding, targetButton);
+                    Consumer<MidiBinding> cb = this.learnCallback;
+                    this.learningButtonIndex = null;
+                    this.learnCallback = null;
+                    AppLogger.info("[MIDI-LEARN] Button " + targetButton + " gelernt: " + binding);
+                    if (cb != null) {
+                        cb.accept(binding);
+                    }
+                }
+            }
+            return;
+        }
+
+        // 2. Live-Betrieb: Hold-Funktion
+        MidiBinding key = new MidiBinding(isCc, channel, data1);
+        Integer mappedButton = bindingToButton.get(key);
+        if (mappedButton != null) {
+            if (isNoteOn || (isCc && data2 >= 64)) {
+                matrixService.pressButton(mappedButton);
+            } else if (isNoteOff || (isCc && data2 < 64)) {
+                matrixService.releaseButton(mappedButton);
+            }
+        }
+    }
+}

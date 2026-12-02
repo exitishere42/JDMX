@@ -819,7 +819,8 @@ PopupRoot {
     -fx-border-color: #52525B;
 }
 
-.matrix-pad-btn:pressed {
+.matrix-pad-btn:pressed,
+.matrix-pad-btn.matrix-pad-active {
     -fx-background-color: #222222;
     -fx-border-color: #D1D5DB;
 }

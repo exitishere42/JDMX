@@ -9,6 +9,7 @@ import de.exit.jdmx.core.model.MatrixTargetType;
 import de.exit.jdmx.core.model.MatrixTriggerMode;
 import de.exit.jdmx.service.ChaserService;
 import de.exit.jdmx.service.MatrixService;
+import de.exit.jdmx.service.MidiInputService;
 import de.exit.jdmx.service.ProjectExplorerService;
 import de.exit.jdmx.service.SceneService;
 import de.exit.jdmx.ui.icon.LucideIcon;
@@ -60,6 +61,7 @@ public class MatrixWorkspaceView extends SplitPane {
     public static final double GRID_PADDING = 16.0;
 
     private final MatrixService matrixService;
+    private final MidiInputService midiInputService;
     private final ProjectExplorerService explorerService;
 
     private final StackPane mainArea;
@@ -96,6 +98,8 @@ public class MatrixWorkspaceView extends SplitPane {
     public MatrixWorkspaceView(MatrixService matrixService, ProjectExplorerService explorerService,
                                SceneService sceneService, ChaserService chaserService) {
         this.matrixService = Objects.requireNonNull(matrixService, "matrixService darf nicht null sein");
+        this.midiInputService = new MidiInputService(matrixService);
+        this.midiInputService.startListening();
         this.explorerService = Objects.requireNonNull(explorerService, "explorerService darf nicht null sein");
 
         setOrientation(Orientation.HORIZONTAL);
@@ -159,6 +163,10 @@ public class MatrixWorkspaceView extends SplitPane {
                 });
             }
         });
+
+        // Aktive Matrix-Buttons (z. B. via MIDI Hold) visuell synchronisieren
+        matrixService.addMatrixChangeListener(() ->
+                javafx.application.Platform.runLater(this::updateActiveButtonStyles));
     }
 
     /**
@@ -300,11 +308,53 @@ public class MatrixWorkspaceView extends SplitPane {
         padButton.setMinSize(BUTTON_SIZE, BUTTON_SIZE);
         padButton.setMaxSize(BUTTON_SIZE, BUTTON_SIZE);
         padButton.setWrapText(true);
+        padButton.setUserData(def.index());
         padButton.getStyleClass().add("matrix-pad-btn");
 
-        padButton.setOnMousePressed(e -> pressSlotButton(def.index()));
+        padButton.setOnMousePressed(e -> {
+            if (e.isPrimaryButtonDown()) {
+                pressSlotButton(def.index());
+            }
+        });
         padButton.setOnMouseReleased(e -> releaseSlotButton(def.index()));
+
+        padButton.setOnContextMenuRequested(e -> {
+            if (padButton.getScene() != null && padButton.getScene().getWindow() != null) {
+                MatrixButtonContextMenu menu = new MatrixButtonContextMenu();
+                menu.setOnMidiLearnRequested(() ->
+                        midiInputService.startLearn(def.index(), binding ->
+                                javafx.application.Platform.runLater(menu::markMidiLearned)));
+                menu.setOnLearnCancelled(midiInputService::cancelLearn);
+                menu.showMenu(padButton.getScene().getWindow(), e.getScreenX(), e.getScreenY());
+            }
+            e.consume();
+        });
+
         return padButton;
+    }
+
+    private void updateActiveButtonStyles() {
+        for (Button btn : assignedButtons) {
+            if (btn.getUserData() instanceof Integer idx) {
+                boolean active = matrixService.isButtonActive(idx);
+                if (active) {
+                    if (!btn.getStyleClass().contains("matrix-pad-active")) {
+                        btn.getStyleClass().add("matrix-pad-active");
+                    }
+                } else {
+                    btn.getStyleClass().remove("matrix-pad-active");
+                }
+            }
+        }
+    }
+
+    /**
+     * Gibt den {@link MidiInputService} zurück.
+     *
+     * @return der {@link MidiInputService}
+     */
+    public MidiInputService getMidiInputService() {
+        return midiInputService;
     }
 
     private void installDropTarget(Node targetNode, int row, int col) {
