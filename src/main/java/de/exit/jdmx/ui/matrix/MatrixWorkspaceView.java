@@ -359,10 +359,13 @@ public class MatrixWorkspaceView extends SplitPane {
         int rows = Math.max(1, currentRows);
         int cols = Math.max(1, currentCols);
         int slotIndex = row * cols + col;
-        MatrixTargetType targetType = (item.getType() == ExplorerItemType.CUELIST
-                || item.getType() == ExplorerItemType.EFFECT)
+        boolean isScene = item.getId().startsWith("scene-")
+                || item.getType() == ExplorerItemType.PRESET;
+        MatrixTargetType targetType = isScene
+                ? MatrixTargetType.SCENE
+                : ((item.getType() == ExplorerItemType.CUELIST || item.getType() == ExplorerItemType.EFFECT)
                 ? MatrixTargetType.CHASER
-                : MatrixTargetType.SCENE;
+                : MatrixTargetType.SCENE);
 
         MatrixGridDefinition currentGrid = matrixService.getGrid();
         if (slotIndex >= currentGrid.getRows() * currentGrid.getCols()) {

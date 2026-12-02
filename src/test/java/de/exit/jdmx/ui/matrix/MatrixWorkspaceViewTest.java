@@ -170,5 +170,10 @@ class MatrixWorkspaceViewTest {
 
         assertThat(workspace.getAssignedButtons()).hasSize(1);
         assertThat(workspace.getAssignedButtons().getFirst().getText()).isEqualTo("Cameo Red");
+        var assignedDef = matrixService.getGrid().getButtons().values().stream()
+                .filter(b -> "scene-40f8c352".equals(b.targetId()))
+                .findFirst();
+        assertThat(assignedDef).isPresent();
+        assertThat(assignedDef.get().targetType()).isEqualTo(de.exit.jdmx.core.model.MatrixTargetType.SCENE);
     }
 }
