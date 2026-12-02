@@ -1,5 +1,7 @@
 package de.exit.jdmx.ui.matrix;
 
+import de.exit.jdmx.core.model.ExplorerItem;
+import de.exit.jdmx.core.model.ExplorerItemType;
 import de.exit.jdmx.service.ChaserService;
 import de.exit.jdmx.service.DmxService;
 import de.exit.jdmx.service.MatrixService;
@@ -110,5 +112,40 @@ class MatrixWorkspaceViewTest {
             assertThat(slot.getPrefHeight()).isEqualTo(MatrixWorkspaceView.BUTTON_SIZE);
             assertThat(slot.getStyleClass()).contains("matrix-slot-outline");
         });
+    }
+
+    @Test
+    @DisplayName("Drop eines ExplorerItems erzeugt einen Flash-Button und Press/Release steuert den MatrixService")
+    void testDropCreatesFlashButtonAndPressRelease() {
+        DmxService dmxService = Mockito.mock(DmxService.class);
+        SceneService sceneService = Mockito.mock(SceneService.class);
+        ChaserService chaserService = Mockito.mock(ChaserService.class);
+        ProjectExplorerService explorerService = new ProjectExplorerService();
+        MatrixService matrixService = Mockito.spy(new MatrixService(dmxService, sceneService, chaserService));
+
+        MatrixWorkspaceView workspace = new MatrixWorkspaceView(matrixService, explorerService);
+        workspace.updateSlotGridForSize(500.0, 300.0);
+
+        ExplorerItem sceneItem = new ExplorerItem("scene-1", "Strobe", ExplorerItemType.PRESET, false, "sun", javafx.scene.paint.Color.WHITE);
+        explorerService.addItem(sceneItem);
+
+        workspace.assignExplorerItemToSlot(0, 1, sceneItem);
+
+        assertThat(workspace.getAssignedButtons()).hasSize(1);
+        var btn = workspace.getAssignedButtons().getFirst();
+        assertThat(btn.getText()).isEqualTo("Strobe");
+        assertThat(btn.getStyleClass()).contains("matrix-pad-btn");
+        assertThat(btn.getPrefWidth()).isEqualTo(MatrixWorkspaceView.BUTTON_SIZE);
+        assertThat(btn.getPrefHeight()).isEqualTo(MatrixWorkspaceView.BUTTON_SIZE);
+
+        int expectedIndex = 0 * 4 + 1;
+        var def = matrixService.getGrid().getButtons().get(expectedIndex);
+        assertThat(def).isNotNull();
+
+        workspace.pressSlotButton(expectedIndex);
+        Mockito.verify(matrixService).pressButton(expectedIndex);
+
+        workspace.releaseSlotButton(expectedIndex);
+        Mockito.verify(matrixService).releaseButton(expectedIndex);
     }
 }

@@ -797,6 +797,37 @@ PopupRoot {
     -fx-border-radius: 10px;
 }
 
+.matrix-slot-outline.matrix-slot-drag-hover {
+    -fx-border-color: #9CA3AF;
+}
+
+.matrix-pad-btn {
+    -fx-background-color: #1E1E1E;
+    -fx-border-color: #323232;
+    -fx-border-width: 1px;
+    -fx-background-radius: 10px;
+    -fx-border-radius: 10px;
+    -fx-text-fill: #E5E7EB;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-alignment: center;
+    -fx-cursor: hand;
+}
+
+.matrix-pad-btn:hover {
+    -fx-background-color: #262626;
+    -fx-border-color: #52525B;
+}
+
+.matrix-pad-btn:pressed {
+    -fx-background-color: #222222;
+    -fx-border-color: #D1D5DB;
+}
+
+.matrix-pad-btn.matrix-slot-drag-hover {
+    -fx-border-color: #9CA3AF;
+}
+
 .split-pane {
     -fx-background-color: transparent;
     -fx-box-border: transparent;

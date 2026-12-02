@@ -1,5 +1,10 @@
 package de.exit.jdmx.ui.matrix;
 
+import de.exit.jdmx.core.model.ExplorerItem;
+import de.exit.jdmx.core.model.ExplorerItemType;
+import de.exit.jdmx.core.model.MatrixButtonDefinition;
+import de.exit.jdmx.core.model.MatrixTargetType;
+import de.exit.jdmx.core.model.MatrixTriggerMode;
 import de.exit.jdmx.service.ChaserService;
 import de.exit.jdmx.service.MatrixService;
 import de.exit.jdmx.service.ProjectExplorerService;
@@ -10,9 +15,12 @@ import de.exit.jdmx.ui.theme.StudioTheme;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.Dragboard;
+import javafx.scene.input.TransferMode;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -23,6 +31,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Der primäre Arbeitsbereich von Tab 3 (Button Matrix).
@@ -54,6 +63,7 @@ public class MatrixWorkspaceView extends SplitPane {
     private final StackPane mainArea;
     private final GridPane slotGrid;
     private final List<Region> slotNodes = new ArrayList<>();
+    private final List<Button> assignedButtons = new ArrayList<>();
     private final ProjectExplorerView projectExplorerView;
     private final Button btnExpandProjectExplorer;
 
@@ -244,20 +254,140 @@ public class MatrixWorkspaceView extends SplitPane {
 
         currentCols = cols;
         currentRows = rows;
+        rebuildGridCells();
+    }
+
+    /**
+     * Baut alle Zellen des Rasters (leere Outline-Slots und zugewiesene Flash-Buttons) neu auf.
+     */
+    public void rebuildGridCells() {
+        if (currentCols <= 0 || currentRows <= 0) {
+            return;
+        }
         slotGrid.getChildren().clear();
         slotNodes.clear();
+        assignedButtons.clear();
 
-        for (int row = 0; row < rows; row++) {
-            for (int col = 0; col < cols; col++) {
-                Region slotOutline = new Region();
-                slotOutline.setPrefSize(BUTTON_SIZE, BUTTON_SIZE);
-                slotOutline.setMinSize(BUTTON_SIZE, BUTTON_SIZE);
-                slotOutline.setMaxSize(BUTTON_SIZE, BUTTON_SIZE);
-                slotOutline.getStyleClass().add("matrix-slot-outline");
-                slotNodes.add(slotOutline);
-                slotGrid.add(slotOutline, col, row);
+        for (int row = 0; row < currentRows; row++) {
+            for (int col = 0; col < currentCols; col++) {
+                int slotIndex = row * currentCols + col;
+                MatrixButtonDefinition def = matrixService.getGrid().getButtons().get(slotIndex);
+                if (def != null && def.targetType() != MatrixTargetType.NONE) {
+                    Button padBtn = createPadButton(def);
+                    installDropTarget(padBtn, row, col);
+                    assignedButtons.add(padBtn);
+                    slotGrid.add(padBtn, col, row);
+                } else {
+                    Region slotOutline = new Region();
+                    slotOutline.setPrefSize(BUTTON_SIZE, BUTTON_SIZE);
+                    slotOutline.setMinSize(BUTTON_SIZE, BUTTON_SIZE);
+                    slotOutline.setMaxSize(BUTTON_SIZE, BUTTON_SIZE);
+                    slotOutline.getStyleClass().add("matrix-slot-outline");
+                    installDropTarget(slotOutline, row, col);
+                    slotNodes.add(slotOutline);
+                    slotGrid.add(slotOutline, col, row);
+                }
             }
         }
+    }
+
+    private Button createPadButton(MatrixButtonDefinition def) {
+        Button padButton = new Button(def.name());
+        padButton.setPrefSize(BUTTON_SIZE, BUTTON_SIZE);
+        padButton.setMinSize(BUTTON_SIZE, BUTTON_SIZE);
+        padButton.setMaxSize(BUTTON_SIZE, BUTTON_SIZE);
+        padButton.setWrapText(true);
+        padButton.getStyleClass().add("matrix-pad-btn");
+
+        padButton.setOnMousePressed(e -> pressSlotButton(def.index()));
+        padButton.setOnMouseReleased(e -> releaseSlotButton(def.index()));
+        return padButton;
+    }
+
+    private void installDropTarget(Node targetNode, int row, int col) {
+        targetNode.setOnDragOver(e -> {
+            Dragboard db = e.getDragboard();
+            if (db.hasContent(ProjectExplorerView.EXPLORER_ITEM_FORMAT) || db.hasString()) {
+                e.acceptTransferModes(TransferMode.COPY_OR_MOVE);
+                if (!targetNode.getStyleClass().contains("matrix-slot-drag-hover")) {
+                    targetNode.getStyleClass().add("matrix-slot-drag-hover");
+                }
+            }
+            e.consume();
+        });
+
+        targetNode.setOnDragExited(e -> {
+            targetNode.getStyleClass().remove("matrix-slot-drag-hover");
+            e.consume();
+        });
+
+        targetNode.setOnDragDropped(e -> {
+            targetNode.getStyleClass().remove("matrix-slot-drag-hover");
+            Dragboard db = e.getDragboard();
+            String draggedId = (String) (db.hasContent(ProjectExplorerView.EXPLORER_ITEM_FORMAT)
+                    ? db.getContent(ProjectExplorerView.EXPLORER_ITEM_FORMAT)
+                    : db.getString());
+            boolean success = false;
+            if (draggedId != null) {
+                ExplorerItem item = explorerService.findItemById(draggedId);
+                if (item != null && (item.getType() == ExplorerItemType.PRESET
+                        || item.getType() == ExplorerItemType.CUELIST
+                        || item.getType() == ExplorerItemType.EFFECT)) {
+                    assignExplorerItemToSlot(row, col, item);
+                    success = true;
+                }
+            }
+            e.setDropCompleted(success);
+            e.consume();
+        });
+    }
+
+    /**
+     * Weist ein {@link ExplorerItem} einem Raster-Slot zu und erzeugt dort einen Flash-Button.
+     *
+     * @param row  Zeilenindex
+     * @param col  Spaltenindex
+     * @param item das zugewiesene Explorer-Element
+     */
+    public void assignExplorerItemToSlot(int row, int col, ExplorerItem item) {
+        Objects.requireNonNull(item, "item darf nicht null sein");
+        int cols = Math.max(1, currentCols);
+        int slotIndex = row * cols + col;
+        MatrixTargetType targetType = (item.getType() == ExplorerItemType.CUELIST
+                || item.getType() == ExplorerItemType.EFFECT)
+                ? MatrixTargetType.CHASER
+                : MatrixTargetType.SCENE;
+
+        matrixService.assignTarget(slotIndex, targetType, item.getId(), item.getName());
+        matrixService.setTriggerMode(slotIndex, MatrixTriggerMode.FLASH);
+        rebuildGridCells();
+    }
+
+    /**
+     * Aktiviert den Matrix-Button beim Drücken/Halten.
+     *
+     * @param index der Button-Index
+     */
+    public void pressSlotButton(int index) {
+        matrixService.pressButton(index);
+    }
+
+    /**
+     * Deaktiviert den Matrix-Button beim Loslassen.
+     *
+     * @param index der Button-Index
+     */
+    public void releaseSlotButton(int index) {
+        matrixService.releaseButton(index);
+    }
+
+    /**
+     * Gibt eine unveränderliche Liste aller zugewiesenen Matrix-Buttons zurück.
+     *
+     * @return Liste der {@link Button}-Instanzen
+     */
+    public List<Button> getAssignedButtons() {
+        return Collections.unmodifiableList(assignedButtons);
     }
 
     /**
