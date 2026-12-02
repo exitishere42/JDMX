@@ -789,6 +789,25 @@ PopupRoot {
     -fx-padding: 0;
 }
 
+.matrix-pad-btn {
+    -fx-background-color: #1E1E1E;
+    -fx-border-color: #323232;
+    -fx-border-width: 1px;
+    -fx-background-radius: 16px;
+    -fx-border-radius: 16px;
+    -fx-cursor: hand;
+}
+
+.matrix-pad-btn:hover {
+    -fx-background-color: #2C2C2C;
+    -fx-border-color: #4A4A4A;
+}
+
+.matrix-pad-btn:pressed {
+    -fx-background-color: #343434;
+    -fx-border-color: #6B7280;
+}
+
 .split-pane {
     -fx-background-color: transparent;
     -fx-box-border: transparent;

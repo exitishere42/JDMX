@@ -13,9 +13,13 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -33,10 +37,24 @@ public class MatrixWorkspaceView extends SplitPane {
     /** Standard-Teilung des horizontalen Haupt-Splitters (78% Hauptbereich, 22% Explorer). */
     public static final double DEFAULT_HORIZONTAL_RATIO = 0.78;
 
+    /** Kantenlänge der quadratischen Matrix-Buttons in Pixeln. */
+    public static final double BUTTON_SIZE = 80.0;
+
+    /** Abstand zwischen den Buttons im Raster in Pixeln. */
+    public static final double GRID_GAP = 10.0;
+
+    /** Standardmäßige Spaltenanzahl des Rasters. */
+    public static final int DEFAULT_COLS = 2;
+
+    /** Standardmäßige Zeilenanzahl des Rasters. */
+    public static final int DEFAULT_ROWS = 2;
+
     private final MatrixService matrixService;
     private final ProjectExplorerService explorerService;
 
     private final StackPane mainArea;
+    private final GridPane buttonGrid;
+    private final List<Button> matrixButtons = new ArrayList<>();
     private final ProjectExplorerView projectExplorerView;
     private final Button btnExpandProjectExplorer;
 
@@ -69,9 +87,13 @@ public class MatrixWorkspaceView extends SplitPane {
         setOrientation(Orientation.HORIZONTAL);
         getStyleClass().add("matrix-workspace-view");
 
-        // 1. Linker Hauptbereich: Sauberer, vollflächiger Arbeitsbereich (wie bei Stage)
+        // 1. Linker Hauptbereich: Sauberer, vollflächiger Arbeitsbereich mit 2x2 Button-Raster
         this.mainArea = new StackPane();
         mainArea.setStyle("-fx-background-color: " + StudioTheme.HEX_BG_BASE + ";");
+
+        this.buttonGrid = createButtonGrid(DEFAULT_ROWS, DEFAULT_COLS);
+        StackPane.setAlignment(buttonGrid, Pos.TOP_LEFT);
+        mainArea.getChildren().add(buttonGrid);
 
         // Ausklapp-Button an der rechten Kante des Hauptbereichs vorbereiten
         this.btnExpandProjectExplorer = new Button();
@@ -180,6 +202,52 @@ public class MatrixWorkspaceView extends SplitPane {
      */
     public boolean isExplorerCollapsed() {
         return isCollapsed;
+    }
+
+    /**
+     * Erstellt das quadratische Button-Raster mit den angegebenen Zeilen und Spalten.
+     *
+     * @param rows Anzahl der Zeilen
+     * @param cols Anzahl der Spalten
+     * @return das konfigurierte {@link GridPane}
+     */
+    private GridPane createButtonGrid(int rows, int cols) {
+        GridPane grid = new GridPane();
+        grid.setHgap(GRID_GAP);
+        grid.setVgap(GRID_GAP);
+        grid.setPadding(new Insets(16));
+        grid.getStyleClass().add("matrix-button-grid");
+
+        for (int row = 0; row < rows; row++) {
+            for (int col = 0; col < cols; col++) {
+                Button padButton = new Button();
+                padButton.setPrefSize(BUTTON_SIZE, BUTTON_SIZE);
+                padButton.setMinSize(BUTTON_SIZE, BUTTON_SIZE);
+                padButton.setMaxSize(BUTTON_SIZE, BUTTON_SIZE);
+                padButton.getStyleClass().add("matrix-pad-btn");
+                matrixButtons.add(padButton);
+                grid.add(padButton, col, row);
+            }
+        }
+        return grid;
+    }
+
+    /**
+     * Gibt das Button-Raster zurück.
+     *
+     * @return das {@link GridPane}
+     */
+    public GridPane getButtonGrid() {
+        return buttonGrid;
+    }
+
+    /**
+     * Gibt eine unveränderliche Liste aller Matrix-Buttons im Raster zurück.
+     *
+     * @return Liste der {@link Button}-Instanzen
+     */
+    public List<Button> getMatrixButtons() {
+        return Collections.unmodifiableList(matrixButtons);
     }
 
     /**

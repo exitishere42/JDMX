@@ -86,4 +86,24 @@ class MatrixWorkspaceViewTest {
         workspace.setHorizontalDividerPosition(0.82);
         assertThat(workspace.getHorizontalDividerPosition()).isEqualTo(0.82);
     }
+
+    @Test
+    @DisplayName("MatrixWorkspaceView zeigt ein 2x2 Raster mit 4 quadratischen Buttons an")
+    void testTwoByTwoButtonGrid() {
+        DmxService dmxService = Mockito.mock(DmxService.class);
+        SceneService sceneService = Mockito.mock(SceneService.class);
+        ChaserService chaserService = Mockito.mock(ChaserService.class);
+        ProjectExplorerService explorerService = new ProjectExplorerService();
+        MatrixService matrixService = new MatrixService(dmxService, sceneService, chaserService);
+
+        MatrixWorkspaceView workspace = new MatrixWorkspaceView(matrixService, explorerService);
+
+        assertThat(workspace.getButtonGrid()).isNotNull();
+        assertThat(workspace.getMatrixButtons()).hasSize(4);
+        workspace.getMatrixButtons().forEach(btn -> {
+            assertThat(btn.getPrefWidth()).isEqualTo(MatrixWorkspaceView.BUTTON_SIZE);
+            assertThat(btn.getPrefHeight()).isEqualTo(MatrixWorkspaceView.BUTTON_SIZE);
+            assertThat(btn.getStyleClass()).contains("matrix-pad-btn");
+        });
+    }
 }
