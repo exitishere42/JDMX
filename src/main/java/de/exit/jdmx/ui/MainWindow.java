@@ -394,6 +394,8 @@ public class MainWindow extends StackPane {
 
         this.ioWorkspaceView = new IOWorkspaceView(new HardwareDiscoveryService(), this);
         ioWorkspaceView.getPatchTable().setOnConfigChanged(this::autoSave);
+        matrixWorkspaceView.getMidiInputService().addSignalListener(eventText ->
+                ioWorkspaceView.getInterfaceManagerView().getMidiCard().notifyMidiSignal(eventText));
         tabViews[4] = ioWorkspaceView;
     }
 

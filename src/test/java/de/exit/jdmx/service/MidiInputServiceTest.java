@@ -79,4 +79,21 @@ class MidiInputServiceTest {
         midiInputService.processShortMessage(ShortMessage.CONTROL_CHANGE, 1, 64, 0);
         Mockito.verify(matrixService).releaseButton(0);
     }
+
+    @Test
+    @DisplayName("Sollte eingehende MIDI-Signale an registrierte Signal-Listener weiterleiten")
+    void testSignalListenerNotification() {
+        java.util.List<String> events = new java.util.ArrayList<>();
+        midiInputService.addSignalListener(events::add);
+
+        midiInputService.processShortMessage(ShortMessage.CONTROL_CHANGE, 0, 7, 127);
+        midiInputService.processShortMessage(ShortMessage.NOTE_ON, 0, 60, 100);
+        midiInputService.processShortMessage(ShortMessage.NOTE_OFF, 0, 60, 0);
+
+        assertThat(events).containsExactly(
+                "CC 7: 127",
+                "Note 60 On (100)",
+                "Note 60 Off"
+        );
+    }
 }

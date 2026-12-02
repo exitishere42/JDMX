@@ -40,6 +40,7 @@ public class MidiInputService {
     private final Map<MidiBinding, Integer> bindingToButton = new ConcurrentHashMap<>();
     private final Map<Integer, MidiBinding> buttonToBinding = new ConcurrentHashMap<>();
     private final List<MidiDevice> openedDevices = new ArrayList<>();
+    private final List<Consumer<String>> signalListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     private volatile Integer learningButtonIndex = null;
     private volatile Consumer<MidiBinding> learnCallback = null;
@@ -153,6 +154,26 @@ public class MidiInputService {
     }
 
     /**
+     * Registriert einen Listener für eingehende MIDI-Signale (z. B. für die Live-Monitor-Anzeige).
+     *
+     * @param listener Consumer, der den formatierten Event-Text erhält (z. B. "CC 7: 127")
+     */
+    public void addSignalListener(Consumer<String> listener) {
+        if (listener != null) {
+            signalListeners.add(listener);
+        }
+    }
+
+    /**
+     * Entfernt einen zuvor registrierten Signal-Listener.
+     *
+     * @param listener der zu entfernende Listener
+     */
+    public void removeSignalListener(Consumer<String> listener) {
+        signalListeners.remove(listener);
+    }
+
+    /**
      * Verarbeitet eine eingehende MIDI-ShortMessage (Note On/Off oder Control Change).
      *
      * @param command MIDI-Command (z. B. {@link ShortMessage#NOTE_ON})
@@ -167,6 +188,20 @@ public class MidiInputService {
 
         if (!isNoteOn && !isNoteOff && !isCc) {
             return;
+        }
+
+        if (!signalListeners.isEmpty()) {
+            String eventText;
+            if (isCc) {
+                eventText = "CC " + data1 + ": " + data2;
+            } else if (isNoteOn) {
+                eventText = "Note " + data1 + " On (" + data2 + ")";
+            } else {
+                eventText = "Note " + data1 + " Off";
+            }
+            for (Consumer<String> listener : signalListeners) {
+                listener.accept(eventText);
+            }
         }
 
         // 1. MIDI Learn aktiv?
