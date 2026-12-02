@@ -4,6 +4,7 @@ import de.exit.jdmx.core.log.AppLogger;
 import de.exit.jdmx.core.model.ExplorerItem;
 import de.exit.jdmx.core.model.ExplorerItemType;
 import de.exit.jdmx.core.model.MatrixButtonDefinition;
+import de.exit.jdmx.core.model.MatrixGridDefinition;
 import de.exit.jdmx.core.model.MatrixTargetType;
 import de.exit.jdmx.core.model.MatrixTriggerMode;
 import de.exit.jdmx.service.ChaserService;
@@ -355,12 +356,28 @@ public class MatrixWorkspaceView extends SplitPane {
      */
     public void assignExplorerItemToSlot(int row, int col, ExplorerItem item) {
         Objects.requireNonNull(item, "item darf nicht null sein");
+        int rows = Math.max(1, currentRows);
         int cols = Math.max(1, currentCols);
         int slotIndex = row * cols + col;
         MatrixTargetType targetType = (item.getType() == ExplorerItemType.CUELIST
                 || item.getType() == ExplorerItemType.EFFECT)
                 ? MatrixTargetType.CHASER
                 : MatrixTargetType.SCENE;
+
+        MatrixGridDefinition currentGrid = matrixService.getGrid();
+        if (slotIndex >= currentGrid.getRows() * currentGrid.getCols()) {
+            MatrixGridDefinition expanded = new MatrixGridDefinition(
+                    Math.max(rows, currentGrid.getRows()),
+                    Math.max(cols, currentGrid.getCols())
+            );
+            int expandedTotal = expanded.getRows() * expanded.getCols();
+            for (MatrixButtonDefinition existing : currentGrid.getButtons().values()) {
+                if (existing.index() < expandedTotal) {
+                    expanded.setButton(existing);
+                }
+            }
+            matrixService.setGrid(expanded);
+        }
 
         matrixService.assignTarget(slotIndex, targetType, item.getId(), item.getName());
         matrixService.setTriggerMode(slotIndex, MatrixTriggerMode.FLASH);

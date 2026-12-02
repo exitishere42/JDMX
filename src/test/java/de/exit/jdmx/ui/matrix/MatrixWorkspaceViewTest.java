@@ -149,4 +149,26 @@ class MatrixWorkspaceViewTest {
         workspace.releaseSlotButton(expectedIndex);
         Mockito.verify(matrixService).releaseButton(expectedIndex);
     }
+
+    @Test
+    @DisplayName("Drop auf großen Rastern (Index >= 48, z. B. Row 5 Col 10) erzeugt ebenfalls einen Button")
+    void testDropOnLargeGridIndex() {
+        DmxService dmxService = Mockito.mock(DmxService.class);
+        SceneService sceneService = Mockito.mock(SceneService.class);
+        ChaserService chaserService = Mockito.mock(ChaserService.class);
+        ProjectExplorerService explorerService = new ProjectExplorerService();
+        MatrixService matrixService = new MatrixService(dmxService, sceneService, chaserService);
+
+        MatrixWorkspaceView workspace = new MatrixWorkspaceView(matrixService, explorerService);
+        // Großes Fenster: 14 Spalten x 7 Zeilen = 98 Slots
+        workspace.updateSlotGridForSize(1520.0, 780.0);
+
+        ExplorerItem cuelistItem = new ExplorerItem("scene-40f8c352", "Cameo Red", ExplorerItemType.CUELIST, false, "list", javafx.scene.paint.Color.RED);
+        explorerService.addItem(cuelistItem);
+
+        workspace.assignExplorerItemToSlot(5, 10, cuelistItem);
+
+        assertThat(workspace.getAssignedButtons()).hasSize(1);
+        assertThat(workspace.getAssignedButtons().getFirst().getText()).isEqualTo("Cameo Red");
+    }
 }
