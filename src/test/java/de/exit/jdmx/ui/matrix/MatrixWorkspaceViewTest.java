@@ -99,6 +99,9 @@ class MatrixWorkspaceViewTest {
         MatrixWorkspaceView workspace = new MatrixWorkspaceView(matrixService, explorerService);
 
         assertThat(workspace.getSlotGrid()).isNotNull();
+        assertThat(workspace.getMainArea().getMinWidth()).isEqualTo(0.0);
+        assertThat(workspace.getSlotGrid().getMinWidth()).isEqualTo(0.0);
+        assertThat(workspace.getMainArea().getClip()).isNotNull();
         // Berechnung für 500x300 px Fläche: (500 - 32 + 10) / 106 = 4 Spalten, (300 - 32 + 10) / 106 = 2 Zeilen
         workspace.updateSlotGridForSize(500.0, 300.0);
         assertThat(workspace.getSlotNodes()).hasSize(8);

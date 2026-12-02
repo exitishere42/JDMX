@@ -17,6 +17,7 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Rectangle;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -90,9 +91,18 @@ public class MatrixWorkspaceView extends SplitPane {
 
         // 1. Linker Hauptbereich: Vollflächiges Outline-Raster auf sauberer Fläche
         this.mainArea = new StackPane();
+        mainArea.setMinWidth(0);
+        mainArea.setMinHeight(0);
         mainArea.setStyle("-fx-background-color: " + StudioTheme.HEX_BG_BASE + ";");
 
+        Rectangle clip = new Rectangle();
+        clip.widthProperty().bind(mainArea.widthProperty());
+        clip.heightProperty().bind(mainArea.heightProperty());
+        mainArea.setClip(clip);
+
         this.slotGrid = new GridPane();
+        slotGrid.setMinWidth(0);
+        slotGrid.setMinHeight(0);
         slotGrid.setHgap(GRID_GAP);
         slotGrid.setVgap(GRID_GAP);
         slotGrid.setPadding(new Insets(GRID_PADDING));
