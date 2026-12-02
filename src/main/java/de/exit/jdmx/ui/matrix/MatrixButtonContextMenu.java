@@ -49,6 +49,14 @@ public class MatrixButtonContextMenu extends Popup {
         // 1. Hauptmenü (Eintrag: MIDI >)
         this.mainContainer = new VBox(2);
         mainContainer.getStyleClass().add("timeline-context-menu");
+        mainContainer.setStyle(
+                "-fx-background-color: #1E1E1E;" +
+                "-fx-border-color: #383838;" +
+                "-fx-border-width: 1px;" +
+                "-fx-background-radius: 8px;" +
+                "-fx-border-radius: 8px;" +
+                "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.45), 14, 0, 0, 4);"
+        );
         mainContainer.setPadding(new Insets(6));
         mainContainer.setMinWidth(160);
 
@@ -75,6 +83,14 @@ public class MatrixButtonContextMenu extends Popup {
 
         this.subContainer = new VBox(2);
         subContainer.getStyleClass().add("timeline-context-menu");
+        subContainer.setStyle(
+                "-fx-background-color: #1E1E1E;" +
+                "-fx-border-color: #383838;" +
+                "-fx-border-width: 1px;" +
+                "-fx-background-radius: 8px;" +
+                "-fx-border-radius: 8px;" +
+                "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.45), 14, 0, 0, 4);"
+        );
         subContainer.setPadding(new Insets(6));
         subContainer.setMinWidth(170);
 
