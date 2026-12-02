@@ -110,6 +110,7 @@ class MatrixWorkspaceViewTest {
         workspace.getSlotNodes().forEach(slot -> {
             assertThat(slot.getPrefWidth()).isEqualTo(MatrixWorkspaceView.BUTTON_SIZE);
             assertThat(slot.getPrefHeight()).isEqualTo(MatrixWorkspaceView.BUTTON_SIZE);
+            assertThat(slot.isPickOnBounds()).isTrue();
             assertThat(slot.getStyleClass()).contains("matrix-slot-outline");
         });
     }

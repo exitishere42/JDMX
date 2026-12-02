@@ -282,6 +282,7 @@ public class MatrixWorkspaceView extends SplitPane {
                     slotOutline.setPrefSize(BUTTON_SIZE, BUTTON_SIZE);
                     slotOutline.setMinSize(BUTTON_SIZE, BUTTON_SIZE);
                     slotOutline.setMaxSize(BUTTON_SIZE, BUTTON_SIZE);
+                    slotOutline.setPickOnBounds(true);
                     slotOutline.getStyleClass().add("matrix-slot-outline");
                     installDropTarget(slotOutline, row, col);
                     slotNodes.add(slotOutline);
