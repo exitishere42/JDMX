@@ -1,5 +1,6 @@
 package de.exit.jdmx.ui.matrix;
 
+import de.exit.jdmx.core.log.AppLogger;
 import de.exit.jdmx.core.model.ExplorerItem;
 import de.exit.jdmx.core.model.ExplorerItemType;
 import de.exit.jdmx.core.model.MatrixButtonDefinition;
@@ -328,9 +329,11 @@ public class MatrixWorkspaceView extends SplitPane {
             String draggedId = (String) (db.hasContent(ProjectExplorerView.EXPLORER_ITEM_FORMAT)
                     ? db.getContent(ProjectExplorerView.EXPLORER_ITEM_FORMAT)
                     : db.getString());
+            AppLogger.info("[MATRIX-DND] Drop auf (" + row + "," + col + ") draggedId=" + draggedId);
             boolean success = false;
             if (draggedId != null) {
                 ExplorerItem item = explorerService.findItemById(draggedId);
+                AppLogger.info("[MATRIX-DND] Gefundenes Item: " + (item != null ? item.getName() + " (" + item.getType() + ")" : "null"));
                 if (item != null && (item.getType() == ExplorerItemType.PRESET
                         || item.getType() == ExplorerItemType.CUELIST
                         || item.getType() == ExplorerItemType.EFFECT)) {
