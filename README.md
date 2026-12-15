@@ -194,6 +194,7 @@ Comprehensive documentation is provided in the [`docs/`](./docs) directory to en
 ```text
 +-------------------------------------------------------------------+
 |  Programmed by:     exitishere42                                  |
+|  Co-Author:         antigravity-exitishere                        |
 |  GitHub:            https://github.com/exitishere42               |
 |  Repository:        https://github.com/exitishere42/JDMX          |
 +-------------------------------------------------------------------+
