@@ -17,6 +17,8 @@ import java.util.logging.Logger;
  *     <li><b>Deutsch (de)</b> - Standard</li>
  *     <li><b>Englisch (en)</b></li>
  *     <li><b>Russisch (ru)</b></li>
+ *     <li><b>Badisch (bd)</b></li>
+ *     <li><b>Schwäbisch (swg)</b></li>
  * </ul>
  * Etablierte Branchen-Fachbegriffe (wie {@code LightDesk}, {@code Button-Matrix}, {@code Stage & Fixtures},
  * {@code Show-Timeline}, {@code I/O Patch}, {@code Fixture}, {@code Pan}, {@code Tilt}) bleiben gemäß
@@ -28,7 +30,7 @@ public class I18nService {
     private static final Logger LOGGER = Logger.getLogger(I18nService.class.getName());
 
     public static final String DEFAULT_LANGUAGE = "de";
-    public static final Set<String> SUPPORTED_LANGUAGES = Set.of("de", "en", "ru");
+    public static final Set<String> SUPPORTED_LANGUAGES = Set.of("de", "en", "ru", "bd", "swg");
 
     private String currentLanguage = DEFAULT_LANGUAGE;
     private final Map<String, Properties> bundles = new HashMap<>();

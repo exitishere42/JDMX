@@ -374,7 +374,9 @@ public class SettingsDialog {
         combo.getItems().addAll(
                 new LanguageOption("de", "Deutsch"),
                 new LanguageOption("en", "English"),
-                new LanguageOption("ru", "Русский")
+                new LanguageOption("ru", "Русский"),
+                new LanguageOption("bd", "Badisch"),
+                new LanguageOption("swg", "Schwäbisch")
         );
         String currentLang = I18n.getCurrentLanguage();
         LanguageOption initial = combo.getItems().stream()

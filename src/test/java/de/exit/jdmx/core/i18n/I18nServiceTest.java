@@ -83,6 +83,40 @@ class I18nServiceTest {
 
         i18n.setLanguage("ru");
         assertThat(i18n.get("fixture.channels", 13)).isEqualTo("13 Каналов");
+
+        i18n.setLanguage("bd");
+        assertThat(i18n.get("fixture.channels", 13)).isEqualTo("13 Kanäl");
+
+        i18n.setLanguage("swg");
+        assertThat(i18n.get("fixture.channels", 13)).isEqualTo("13 Kanäl");
+    }
+
+    @Test
+    @DisplayName("Sollte nach Umschaltung auf Badisch badische Texte liefern")
+    void shouldReturnBadischTextWhenSwitched() {
+        i18n.setLanguage("bd");
+
+        assertThat(i18n.getCurrentLanguage()).isEqualTo("bd");
+        assertThat(i18n.get("settings.title")).isEqualTo("Iischtellunge");
+        assertThat(i18n.get("menu.new_project")).isEqualTo("Neis Projekt");
+        assertThat(i18n.get("action.save")).isEqualTo("Speichere");
+        assertThat(i18n.get("action.close")).isEqualTo("Zumache");
+        assertThat(i18n.get("io.no_output")).isEqualTo("Kei Output");
+        assertThat(i18n.get("update.up_to_date")).isEqualTo("JDMX isch uffem neischde Stand!");
+    }
+
+    @Test
+    @DisplayName("Sollte nach Umschaltung auf Schwäbisch schwäbische Texte liefern")
+    void shouldReturnSchwaebischTextWhenSwitched() {
+        i18n.setLanguage("swg");
+
+        assertThat(i18n.getCurrentLanguage()).isEqualTo("swg");
+        assertThat(i18n.get("settings.title")).isEqualTo("Oischdellunge");
+        assertThat(i18n.get("menu.new_project")).isEqualTo("Neis Brojekt");
+        assertThat(i18n.get("action.save")).isEqualTo("Schbeichere");
+        assertThat(i18n.get("action.close")).isEqualTo("Zummache");
+        assertThat(i18n.get("io.no_output")).isEqualTo("Koi Output");
+        assertThat(i18n.get("update.up_to_date")).isEqualTo("JDMX isch uff em neischde Schdand!");
     }
 
     @Test
@@ -108,7 +142,7 @@ class I18nServiceTest {
     @Test
     @DisplayName("Sollte Fachbegriffe geschützt unverändert lassen")
     void shouldKeepProtectedDomainTermsIdenticalAcrossLanguages() {
-        for (String lang : new String[]{"de", "en", "ru"}) {
+        for (String lang : new String[]{"de", "en", "ru", "bd", "swg"}) {
             i18n.setLanguage(lang);
             assertThat(i18n.get("term.lightdesk")).isEqualTo("LightDesk");
             assertThat(i18n.get("term.button_matrix")).isEqualTo("Button-Matrix");

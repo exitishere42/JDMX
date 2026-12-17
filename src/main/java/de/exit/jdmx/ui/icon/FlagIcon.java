@@ -36,6 +36,8 @@ public final class FlagIcon {
             case "de" -> drawGermanFlag(gc);
             case "en" -> drawUkFlag(gc);
             case "ru" -> drawRussianFlag(gc);
+            case "bd" -> drawBadischFlag(gc);
+            case "swg" -> drawSchwaebischFlag(gc);
             default -> drawGenericFlag(gc);
         }
 
@@ -56,6 +58,25 @@ public final class FlagIcon {
 
         gc.setFill(Color.web("#FFCE00"));
         gc.fillRect(0, 8, WIDTH, 4);
+    }
+
+    private static void drawBadischFlag(GraphicsContext gc) {
+        gc.setFill(Color.web("#FFCE00"));
+        gc.fillRect(0, 0, WIDTH, 4);
+
+        gc.setFill(Color.web("#DD0000"));
+        gc.fillRect(0, 4, WIDTH, 4);
+
+        gc.setFill(Color.web("#FFCE00"));
+        gc.fillRect(0, 8, WIDTH, 4);
+    }
+
+    private static void drawSchwaebischFlag(GraphicsContext gc) {
+        gc.setFill(Color.web("#1A1A1A"));
+        gc.fillRect(0, 0, WIDTH, 6);
+
+        gc.setFill(Color.web("#DD0000"));
+        gc.fillRect(0, 6, WIDTH, 6);
     }
 
     private static void drawRussianFlag(GraphicsContext gc) {
