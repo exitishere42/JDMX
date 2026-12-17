@@ -1,5 +1,6 @@
 package de.exit.jdmx.ui.matrix;
 
+import de.exit.jdmx.core.i18n.I18n;
 import de.exit.jdmx.core.log.AppLogger;
 import de.exit.jdmx.core.model.ExplorerItem;
 import de.exit.jdmx.core.model.ExplorerItemType;
@@ -20,21 +21,29 @@ import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.Slider;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Der primäre Arbeitsbereich von Tab 3 (Button Matrix).
@@ -68,6 +77,9 @@ public class MatrixWorkspaceView extends SplitPane {
     private final GridPane slotGrid;
     private final List<Region> slotNodes = new ArrayList<>();
     private final List<Button> assignedButtons = new ArrayList<>();
+    private final List<VBox> faderNodes = new ArrayList<>();
+    private final Set<String> faderAnchors = new HashSet<>();
+    private final Map<String, String> faderLabels = new HashMap<>();
     private final ProjectExplorerView projectExplorerView;
     private final Button btnExpandProjectExplorer;
 
@@ -277,13 +289,26 @@ public class MatrixWorkspaceView extends SplitPane {
         slotGrid.getChildren().clear();
         slotNodes.clear();
         assignedButtons.clear();
+        faderNodes.clear();
 
         for (int row = 0; row < currentRows; row++) {
             for (int col = 0; col < currentCols; col++) {
+                String topKey = key(row, col);
+                if (faderAnchors.contains(topKey)) {
+                    VBox faderCard = createFaderCard(row, col, faderLabels.getOrDefault(topKey, I18n.get("matrix.fader.default_name")));
+                    faderNodes.add(faderCard);
+                    slotGrid.add(faderCard, col, row, 1, 2);
+                    continue;
+                }
+                if (row > 0 && faderAnchors.contains(key(row - 1, col))) {
+                    // Untere Hälfte eines bereits gerenderten 2-Slot-Faders überspringen
+                    continue;
+                }
+
                 int slotIndex = row * currentCols + col;
                 MatrixButtonDefinition def = matrixService.getGrid().getButtons().get(slotIndex);
                 if (def != null && def.targetType() != MatrixTargetType.NONE) {
-                    Button padBtn = createPadButton(def);
+                    Button padBtn = createPadButton(def, row, col);
                     installDropTarget(padBtn, row, col);
                     assignedButtons.add(padBtn);
                     slotGrid.add(padBtn, col, row);
@@ -294,6 +319,19 @@ public class MatrixWorkspaceView extends SplitPane {
                     slotOutline.setMaxSize(BUTTON_SIZE, BUTTON_SIZE);
                     slotOutline.setPickOnBounds(true);
                     slotOutline.getStyleClass().add("matrix-slot-outline");
+                    final int targetRow = row;
+                    final int targetCol = col;
+                    slotOutline.setOnContextMenuRequested(e -> {
+                        if (slotOutline.getScene() != null && slotOutline.getScene().getWindow() != null) {
+                            MatrixButtonContextMenu menu = new MatrixButtonContextMenu();
+                            menu.setMode(MatrixButtonContextMenu.Mode.EMPTY_SLOT);
+                            menu.setFaderCreateEnabled(canCreateFaderAt(targetRow, targetCol));
+                            menu.setOnCreateFaderRequested(() ->
+                                    createFaderAtSlot(targetRow, targetCol, I18n.get("matrix.fader.default_name")));
+                            menu.showMenu(slotOutline.getScene().getWindow(), e.getScreenX(), e.getScreenY());
+                        }
+                        e.consume();
+                    });
                     installDropTarget(slotOutline, row, col);
                     slotNodes.add(slotOutline);
                     slotGrid.add(slotOutline, col, row);
@@ -302,7 +340,7 @@ public class MatrixWorkspaceView extends SplitPane {
         }
     }
 
-    private Button createPadButton(MatrixButtonDefinition def) {
+    private Button createPadButton(MatrixButtonDefinition def, int row, int col) {
         Button padButton = new Button(def.name());
         padButton.setPrefSize(BUTTON_SIZE, BUTTON_SIZE);
         padButton.setMinSize(BUTTON_SIZE, BUTTON_SIZE);
@@ -321,6 +359,9 @@ public class MatrixWorkspaceView extends SplitPane {
         padButton.setOnContextMenuRequested(e -> {
             if (padButton.getScene() != null && padButton.getScene().getWindow() != null) {
                 MatrixButtonContextMenu menu = new MatrixButtonContextMenu();
+                menu.setMode(MatrixButtonContextMenu.Mode.BUTTON);
+                menu.setFaderCreateEnabled(canCreateFaderAt(row, col));
+                menu.setOnCreateFaderRequested(() -> createFaderAtSlot(row, col, def.name()));
                 menu.setOnMidiLearnRequested(() ->
                         midiInputService.startLearn(def.index(), binding ->
                                 javafx.application.Platform.runLater(menu::markMidiLearned)));
@@ -332,6 +373,108 @@ public class MatrixWorkspaceView extends SplitPane {
         });
 
         return padButton;
+    }
+
+    private VBox createFaderCard(int topRow, int col, String title) {
+        double faderHeight = BUTTON_SIZE * 2 + GRID_GAP;
+        VBox card = new VBox(6);
+        card.setPrefSize(BUTTON_SIZE, faderHeight);
+        card.setMinSize(BUTTON_SIZE, faderHeight);
+        card.setMaxSize(BUTTON_SIZE, faderHeight);
+        card.setAlignment(Pos.CENTER);
+        card.getStyleClass().add("matrix-fader-card");
+
+        Label lblTitle = new Label(title);
+        lblTitle.setStyle("-fx-text-fill: #E5E7EB; -fx-font-size: 11px; -fx-font-weight: bold;");
+        lblTitle.setMaxWidth(BUTTON_SIZE - 12);
+
+        Slider slider = new Slider(0, 255, 0);
+        slider.setOrientation(Orientation.VERTICAL);
+        slider.getStyleClass().add("control-dock-slider");
+        VBox.setVgrow(slider, Priority.ALWAYS);
+
+        Label lblValue = new Label("0");
+        lblValue.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 11px; -fx-font-weight: bold;");
+        slider.valueProperty().addListener((obs, oldV, newV) ->
+                lblValue.setText(String.valueOf(Math.round(newV.doubleValue()))));
+
+        card.getChildren().addAll(lblTitle, slider, lblValue);
+
+        card.setOnContextMenuRequested(e -> {
+            if (card.getScene() != null && card.getScene().getWindow() != null) {
+                MatrixButtonContextMenu menu = new MatrixButtonContextMenu();
+                menu.setMode(MatrixButtonContextMenu.Mode.FADER);
+                menu.setOnDeleteRequested(() -> clearFaderAtSlot(topRow, col));
+                menu.showMenu(card.getScene().getWindow(), e.getScreenX(), e.getScreenY());
+            }
+            e.consume();
+        });
+
+        return card;
+    }
+
+    private static String key(int row, int col) {
+        return row + "," + col;
+    }
+
+    /**
+     * Prüft, ob an der angegebenen Position ein Fader nach oben (über {@code row - 1} und {@code row}) erstellt werden kann.
+     *
+     * @param row Zeilenindex
+     * @param col Spaltenindex
+     * @return {@code true}, wenn {@code row > 0} und beide Slots frei sind
+     */
+    public boolean canCreateFaderAt(int row, int col) {
+        if (row <= 0 || col < 0) {
+            return false;
+        }
+        return !faderAnchors.contains(key(row - 1, col))
+                && !faderAnchors.contains(key(row, col))
+                && !(row > 1 && faderAnchors.contains(key(row - 2, col)));
+    }
+
+    /**
+     * Erstellt einen 2-Slot-Fader nach oben über {@code (row - 1, col)} und {@code (row, col)}.
+     *
+     * @param row   untere Zeilenposition
+     * @param col   Spaltenposition
+     * @param label Beschriftung des Faders
+     */
+    public void createFaderAtSlot(int row, int col, String label) {
+        if (!canCreateFaderAt(row, col)) {
+            return;
+        }
+        int cols = Math.max(1, currentCols);
+        int bottomIndex = row * cols + col;
+        matrixService.clearButton(bottomIndex);
+
+        int topRow = row - 1;
+        String anchorKey = key(topRow, col);
+        faderAnchors.add(anchorKey);
+        faderLabels.put(anchorKey, (label != null && !label.isBlank()) ? label : I18n.get("matrix.fader.default_name"));
+        rebuildGridCells();
+    }
+
+    /**
+     * Entfernt einen Fader an seiner oberen Anker-Position und stellt beide leeren Slots wieder her.
+     *
+     * @param topRow obere Zeilenposition des Faders
+     * @param col    Spaltenposition
+     */
+    public void clearFaderAtSlot(int topRow, int col) {
+        String anchorKey = key(topRow, col);
+        faderAnchors.remove(anchorKey);
+        faderLabels.remove(anchorKey);
+        rebuildGridCells();
+    }
+
+    /**
+     * Gibt eine unveränderliche Liste aller gerenderten Fader-Karten zurück.
+     *
+     * @return Liste der {@link VBox}-Fader
+     */
+    public List<VBox> getFaderNodes() {
+        return Collections.unmodifiableList(faderNodes);
     }
 
     private void updateActiveButtonStyles() {

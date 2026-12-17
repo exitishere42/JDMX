@@ -1,11 +1,13 @@
 package de.exit.jdmx.ui.matrix;
 
+import de.exit.jdmx.core.i18n.I18n;
 import de.exit.jdmx.ui.icon.LucideIcon;
 import javafx.animation.PauseTransition;
 import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -26,19 +28,36 @@ import javafx.util.Duration;
  */
 public class MatrixButtonContextMenu extends Popup {
 
+    /**
+     * Darstellungsmodus des Kontextmenüs.
+     */
+    public enum Mode {
+        EMPTY_SLOT,
+        BUTTON,
+        FADER
+    }
+
     private final VBox mainContainer;
+    private final HBox faderRow;
+    private final Label faderText;
+    private final Region faderDivider;
     private final HBox midiRow;
+    private final Region deleteDivider;
+    private final HBox deleteRow;
     private final Popup subPopup = new Popup();
     private final VBox subContainer;
     private final HBox midiLearnRow;
     private final StackPane learnIconHolder;
     private final Label learnLabel;
 
+    private Runnable onCreateFaderRequested;
     private Runnable onMidiLearnRequested;
     private Runnable onLearnCancelled;
     private Runnable onDeleteRequested;
+    private boolean faderCreateEnabled = true;
     private boolean isLearning = false;
     private Window ownerWindow;
+    private final Tooltip faderDisabledTooltip;
 
     /**
      * Erstellt ein neues {@link MatrixButtonContextMenu}.
@@ -61,6 +80,34 @@ public class MatrixButtonContextMenu extends Popup {
         mainContainer.setPadding(new Insets(6));
         mainContainer.setMinWidth(160);
 
+        // 0. Eintrag: Fader erstellen / Zu Fader umwandeln
+        this.faderDisabledTooltip = new Tooltip(I18n.get("matrix.ctx.fader_top_row_disabled"));
+        this.faderRow = new HBox(10);
+        faderRow.getStyleClass().add("timeline-context-item");
+        faderRow.setAlignment(Pos.CENTER_LEFT);
+        faderRow.setPadding(new Insets(7, 10, 7, 10));
+        LucideIcon faderIcon = new LucideIcon("sliders-vertical", 14, Color.web("#9CA3AF"));
+        this.faderText = new Label(I18n.get("matrix.ctx.create_fader"));
+        faderText.getStyleClass().add("timeline-context-label");
+        faderRow.getChildren().addAll(faderIcon, faderText);
+        faderRow.setOnMouseEntered(e -> subPopup.hide());
+        faderRow.setOnMouseClicked(e -> {
+            if (faderCreateEnabled) {
+                subPopup.hide();
+                hide();
+                if (onCreateFaderRequested != null) {
+                    onCreateFaderRequested.run();
+                }
+            }
+            e.consume();
+        });
+
+        this.faderDivider = new Region();
+        faderDivider.setPrefHeight(1);
+        faderDivider.setMinHeight(1);
+        faderDivider.setMaxHeight(1);
+        faderDivider.setStyle("-fx-background-color: #2E2E2E;");
+
         this.midiRow = new HBox(10);
         midiRow.getStyleClass().add("timeline-context-item");
         midiRow.setAlignment(Pos.CENTER_LEFT);
@@ -75,18 +122,18 @@ public class MatrixButtonContextMenu extends Popup {
 
         midiRow.getChildren().addAll(midiIcon, midiText, spacer, arrowIcon);
 
-        Region divider = new Region();
-        divider.setPrefHeight(1);
-        divider.setMinHeight(1);
-        divider.setMaxHeight(1);
-        divider.setStyle("-fx-background-color: #2E2E2E;");
+        this.deleteDivider = new Region();
+        deleteDivider.setPrefHeight(1);
+        deleteDivider.setMinHeight(1);
+        deleteDivider.setMaxHeight(1);
+        deleteDivider.setStyle("-fx-background-color: #2E2E2E;");
 
-        HBox deleteRow = new HBox(10);
+        this.deleteRow = new HBox(10);
         deleteRow.getStyleClass().add("timeline-context-item");
         deleteRow.setAlignment(Pos.CENTER_LEFT);
         deleteRow.setPadding(new Insets(7, 10, 7, 10));
         LucideIcon deleteIcon = new LucideIcon("trash-2", 14, Color.web("#EF4444"));
-        Label deleteText = new Label("Löschen");
+        Label deleteText = new Label(I18n.get("matrix.ctx.delete"));
         deleteText.getStyleClass().add("timeline-context-label");
         deleteText.setStyle("-fx-text-fill: #EF4444;");
         deleteRow.getChildren().addAll(deleteIcon, deleteText);
@@ -100,7 +147,7 @@ public class MatrixButtonContextMenu extends Popup {
             e.consume();
         });
 
-        mainContainer.getChildren().addAll(midiRow, divider, deleteRow);
+        mainContainer.getChildren().addAll(faderRow, faderDivider, midiRow, deleteDivider, deleteRow);
         getContent().add(mainContainer);
 
         // 2. Zweites Dropdown rechts daneben (Eintrag: MIDI Learn)
@@ -233,6 +280,58 @@ public class MatrixButtonContextMenu extends Popup {
      */
     public void setOnLearnCancelled(Runnable callback) {
         this.onLearnCancelled = callback;
+    }
+
+    /**
+     * Konfiguriert den Darstellungsmodus des Kontextmenüs.
+     *
+     * @param mode der gewünschte {@link Mode}
+     */
+    public void setMode(Mode mode) {
+        boolean showFader = mode == Mode.EMPTY_SLOT || mode == Mode.BUTTON;
+        boolean showMidi = mode == Mode.BUTTON;
+        boolean showDelete = mode == Mode.BUTTON || mode == Mode.FADER;
+
+        faderText.setText(mode == Mode.BUTTON
+                ? I18n.get("matrix.ctx.convert_to_fader")
+                : I18n.get("matrix.ctx.create_fader"));
+
+        faderRow.setVisible(showFader);
+        faderRow.setManaged(showFader);
+        faderDivider.setVisible(showFader && showMidi);
+        faderDivider.setManaged(showFader && showMidi);
+
+        midiRow.setVisible(showMidi);
+        midiRow.setManaged(showMidi);
+        deleteDivider.setVisible(showMidi && showDelete);
+        deleteDivider.setManaged(showMidi && showDelete);
+
+        deleteRow.setVisible(showDelete);
+        deleteRow.setManaged(showDelete);
+    }
+
+    /**
+     * Aktiviert oder deaktiviert den Fader-Erstellen-Eintrag (z. B. in der obersten Reihe).
+     *
+     * @param enabled {@code true}, wenn ein Fader nach oben erstellt werden kann
+     */
+    public void setFaderCreateEnabled(boolean enabled) {
+        this.faderCreateEnabled = enabled;
+        faderRow.setOpacity(enabled ? 1.0 : 0.42);
+        if (enabled) {
+            Tooltip.uninstall(faderRow, faderDisabledTooltip);
+        } else {
+            Tooltip.install(faderRow, faderDisabledTooltip);
+        }
+    }
+
+    /**
+     * Setzt den Callback für "Fader erstellen" / "Zu Fader umwandeln".
+     *
+     * @param callback der Callback
+     */
+    public void setOnCreateFaderRequested(Runnable callback) {
+        this.onCreateFaderRequested = callback;
     }
 
     /**

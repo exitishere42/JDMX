@@ -829,6 +829,15 @@ PopupRoot {
     -fx-border-color: #9CA3AF;
 }
 
+.matrix-fader-card {
+    -fx-background-color: #1E1E1E;
+    -fx-border-color: #323232;
+    -fx-border-width: 1px;
+    -fx-background-radius: 10px;
+    -fx-border-radius: 10px;
+    -fx-padding: 8px 6px;
+}
+
 .split-pane {
     -fx-background-color: transparent;
     -fx-box-border: transparent;

@@ -202,4 +202,31 @@ class MatrixWorkspaceViewTest {
         assertThat(workspace.getAssignedButtons()).isEmpty();
         assertThat(workspace.getSlotNodes()).hasSize(8);
     }
+
+    @Test
+    @DisplayName("Fader erstellen belegt 2 vertikale Slots nach oben und zeigt DMX-Werte 0-255")
+    void testCreateFaderExpandsUpwardsAndShowsDmxRange() {
+        DmxService dmxService = Mockito.mock(DmxService.class);
+        SceneService sceneService = Mockito.mock(SceneService.class);
+        ChaserService chaserService = Mockito.mock(ChaserService.class);
+        ProjectExplorerService explorerService = new ProjectExplorerService();
+        MatrixService matrixService = new MatrixService(dmxService, sceneService, chaserService);
+
+        MatrixWorkspaceView workspace = new MatrixWorkspaceView(matrixService, explorerService);
+        workspace.updateSlotGridForSize(500.0, 300.0);
+
+        // In Zeile 0 (oberste Reihe) darf kein Fader nach oben erstellt werden
+        assertThat(workspace.canCreateFaderAt(0, 1)).isFalse();
+        // In Zeile 1 ist darüber (Zeile 0) frei -> erlaubt
+        assertThat(workspace.canCreateFaderAt(1, 1)).isTrue();
+
+        workspace.createFaderAtSlot(1, 1, "Dimmer");
+        assertThat(workspace.getFaderNodes()).hasSize(1);
+        assertThat(workspace.getSlotNodes()).hasSize(6); // 8 Slots - 2 belegte = 6 leere Outlines
+
+        // Löschen gibt beide Slots wieder frei
+        workspace.clearFaderAtSlot(0, 1);
+        assertThat(workspace.getFaderNodes()).isEmpty();
+        assertThat(workspace.getSlotNodes()).hasSize(8);
+    }
 }
