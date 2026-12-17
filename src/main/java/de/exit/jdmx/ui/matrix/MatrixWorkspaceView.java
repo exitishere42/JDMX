@@ -325,6 +325,7 @@ public class MatrixWorkspaceView extends SplitPane {
                         midiInputService.startLearn(def.index(), binding ->
                                 javafx.application.Platform.runLater(menu::markMidiLearned)));
                 menu.setOnLearnCancelled(midiInputService::cancelLearn);
+                menu.setOnDeleteRequested(() -> clearSlotButton(def.index()));
                 menu.showMenu(padButton.getScene().getWindow(), e.getScreenX(), e.getScreenY());
             }
             e.consume();
@@ -453,6 +454,16 @@ public class MatrixWorkspaceView extends SplitPane {
      */
     public void releaseSlotButton(int index) {
         matrixService.releaseButton(index);
+    }
+
+    /**
+     * Entfernt die Belegung des Matrix-Buttons am angegebenen Index und stellt die leere Outline wieder her.
+     *
+     * @param index der Button-Index
+     */
+    public void clearSlotButton(int index) {
+        matrixService.clearButton(index);
+        rebuildGridCells();
     }
 
     /**

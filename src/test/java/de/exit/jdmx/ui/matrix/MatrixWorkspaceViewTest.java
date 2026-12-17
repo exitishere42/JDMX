@@ -176,4 +176,30 @@ class MatrixWorkspaceViewTest {
         assertThat(assignedDef).isPresent();
         assertThat(assignedDef.get().targetType()).isEqualTo(de.exit.jdmx.core.model.MatrixTargetType.SCENE);
     }
+
+    @Test
+    @DisplayName("Löschen eines zugewiesenen Buttons entfernt ihn und stellt die leere Outline wieder her")
+    void testClearSlotButtonRemovesButtonAndRestoresOutline() {
+        DmxService dmxService = Mockito.mock(DmxService.class);
+        SceneService sceneService = Mockito.mock(SceneService.class);
+        ChaserService chaserService = Mockito.mock(ChaserService.class);
+        ProjectExplorerService explorerService = new ProjectExplorerService();
+        MatrixService matrixService = Mockito.spy(new MatrixService(dmxService, sceneService, chaserService));
+
+        MatrixWorkspaceView workspace = new MatrixWorkspaceView(matrixService, explorerService);
+        workspace.updateSlotGridForSize(500.0, 300.0);
+
+        ExplorerItem sceneItem = new ExplorerItem("scene-1", "Strobe", ExplorerItemType.PRESET, false, "sun", javafx.scene.paint.Color.WHITE);
+        explorerService.addItem(sceneItem);
+
+        workspace.assignExplorerItemToSlot(0, 1, sceneItem);
+        assertThat(workspace.getAssignedButtons()).hasSize(1);
+
+        int expectedIndex = 0 * 4 + 1;
+        workspace.clearSlotButton(expectedIndex);
+
+        Mockito.verify(matrixService).clearButton(expectedIndex);
+        assertThat(workspace.getAssignedButtons()).isEmpty();
+        assertThat(workspace.getSlotNodes()).hasSize(8);
+    }
 }

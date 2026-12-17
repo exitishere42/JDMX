@@ -28,7 +28,7 @@ public class MatrixButtonContextMenu extends Popup {
 
     private final VBox mainContainer;
     private final HBox midiRow;
-    private final Popup subPopup;
+    private final Popup subPopup = new Popup();
     private final VBox subContainer;
     private final HBox midiLearnRow;
     private final StackPane learnIconHolder;
@@ -36,6 +36,7 @@ public class MatrixButtonContextMenu extends Popup {
 
     private Runnable onMidiLearnRequested;
     private Runnable onLearnCancelled;
+    private Runnable onDeleteRequested;
     private boolean isLearning = false;
     private Window ownerWindow;
 
@@ -73,11 +74,36 @@ public class MatrixButtonContextMenu extends Popup {
         LucideIcon arrowIcon = new LucideIcon("chevron-right", 13, Color.web("#9CA3AF"));
 
         midiRow.getChildren().addAll(midiIcon, midiText, spacer, arrowIcon);
-        mainContainer.getChildren().add(midiRow);
+
+        Region divider = new Region();
+        divider.setPrefHeight(1);
+        divider.setMinHeight(1);
+        divider.setMaxHeight(1);
+        divider.setStyle("-fx-background-color: #2E2E2E;");
+
+        HBox deleteRow = new HBox(10);
+        deleteRow.getStyleClass().add("timeline-context-item");
+        deleteRow.setAlignment(Pos.CENTER_LEFT);
+        deleteRow.setPadding(new Insets(7, 10, 7, 10));
+        LucideIcon deleteIcon = new LucideIcon("trash-2", 14, Color.web("#EF4444"));
+        Label deleteText = new Label("Löschen");
+        deleteText.getStyleClass().add("timeline-context-label");
+        deleteText.setStyle("-fx-text-fill: #EF4444;");
+        deleteRow.getChildren().addAll(deleteIcon, deleteText);
+        deleteRow.setOnMouseEntered(e -> subPopup.hide());
+        deleteRow.setOnMouseClicked(e -> {
+            subPopup.hide();
+            hide();
+            if (onDeleteRequested != null) {
+                onDeleteRequested.run();
+            }
+            e.consume();
+        });
+
+        mainContainer.getChildren().addAll(midiRow, divider, deleteRow);
         getContent().add(mainContainer);
 
         // 2. Zweites Dropdown rechts daneben (Eintrag: MIDI Learn)
-        this.subPopup = new Popup();
         subPopup.setAutoHide(false);
         subPopup.setHideOnEscape(true);
 
@@ -207,6 +233,15 @@ public class MatrixButtonContextMenu extends Popup {
      */
     public void setOnLearnCancelled(Runnable callback) {
         this.onLearnCancelled = callback;
+    }
+
+    /**
+     * Setzt den Callback, der beim Klick auf "Löschen" ausgeführt wird.
+     *
+     * @param callback der Callback
+     */
+    public void setOnDeleteRequested(Runnable callback) {
+        this.onDeleteRequested = callback;
     }
 
     /**
