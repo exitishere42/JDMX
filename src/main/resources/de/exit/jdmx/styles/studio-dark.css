@@ -54,8 +54,8 @@
     -fx-background-color: #1A1A1A;
     -fx-border-color: #2E2E2E;
     -fx-border-width: 1px;
-    -fx-border-radius: 6px;
-    -fx-background-radius: 6px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
     -fx-padding: 5px 10px;
     -fx-cursor: hand;
 }
@@ -86,8 +86,8 @@ PopupRoot {
     -fx-background-color: #1E1E1E;
     -fx-border-color: #2E2E2E;
     -fx-border-width: 1px;
-    -fx-border-radius: 8px;
-    -fx-background-radius: 8px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
     -fx-padding: 5px;
     -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.6), 16, 0, 0, 8);
 }
@@ -100,7 +100,7 @@ PopupRoot {
     -fx-font-size: 13px;
     -fx-font-weight: 500;
     -fx-padding: 6px 10px;
-    -fx-background-radius: 6px;
+    -fx-background-radius: 4px;
     -fx-cursor: hand;
     -fx-alignment: CENTER_LEFT;
     -fx-focus-color: transparent;
@@ -374,8 +374,8 @@ PopupRoot {
     -fx-background-color: #1E1E1E;
     -fx-border-color: #2E2E2E;
     -fx-border-width: 1px;
-    -fx-border-radius: 8px;
-    -fx-background-radius: 8px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
     -fx-padding: 18px;
     -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.75), 24, 0, 0, 8);
 }
@@ -596,8 +596,8 @@ PopupRoot {
     -fx-background-color: #1E1E1E;
     -fx-border-color: #383838;
     -fx-border-width: 1px;
-    -fx-border-radius: 6px;
-    -fx-background-radius: 6px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
     -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.6), 12, 0, 0, 4);
 }
 
@@ -898,10 +898,10 @@ PopupRoot {
 
 .matrix-slot-outline {
     -fx-background-color: transparent;
-    -fx-border-color: #27272A;
+    -fx-border-color: #2C2C2C;
     -fx-border-width: 1px;
-    -fx-background-radius: 10px;
-    -fx-border-radius: 10px;
+    -fx-background-radius: 4px;
+    -fx-border-radius: 4px;
 }
 
 .matrix-slot-outline.matrix-slot-drag-hover {
@@ -912,8 +912,8 @@ PopupRoot {
     -fx-background-color: #1E1E1E;
     -fx-border-color: #323232;
     -fx-border-width: 1px;
-    -fx-background-radius: 10px;
-    -fx-border-radius: 10px;
+    -fx-background-radius: 4px;
+    -fx-border-radius: 4px;
     -fx-text-fill: #E5E7EB;
     -fx-font-size: 12px;
     -fx-font-weight: bold;
@@ -940,8 +940,8 @@ PopupRoot {
     -fx-background-color: #1E1E1E;
     -fx-border-color: #323232;
     -fx-border-width: 1px;
-    -fx-background-radius: 10px;
-    -fx-border-radius: 10px;
+    -fx-background-radius: 4px;
+    -fx-border-radius: 4px;
     -fx-padding: 8px 6px;
 }
 
@@ -1004,13 +1004,13 @@ PopupRoot {
 
 .fader-slider .track {
     -fx-background-color: #262626;
-    -fx-background-radius: 3px;
+    -fx-background-radius: 4px;
     -fx-pref-width: 6px;
 }
 
 .fader-slider .thumb {
     -fx-background-color: #D1D5DB;
-    -fx-background-radius: 3px;
+    -fx-background-radius: 4px;
     -fx-pref-width: 16px;
     -fx-pref-height: 10px;
     -fx-cursor: v-resize;
@@ -1022,13 +1022,13 @@ PopupRoot {
 
 .fader-slider-horizontal .track {
     -fx-background-color: #262626;
-    -fx-background-radius: 3px;
+    -fx-background-radius: 4px;
     -fx-pref-height: 6px;
 }
 
 .fader-slider-horizontal .thumb {
     -fx-background-color: #D1D5DB;
-    -fx-background-radius: 3px;
+    -fx-background-radius: 4px;
     -fx-pref-width: 10px;
     -fx-pref-height: 16px;
     -fx-cursor: h-resize;
@@ -1100,7 +1100,7 @@ PopupRoot {
     -fx-text-fill: #E5E7EB;
     -fx-background-color: #242424;
     -fx-padding: 2 8;
-    -fx-background-radius: 3px 3px 0 0;
+    -fx-background-radius: 4px 3px 0 0;
     -fx-border-color: #383838 #383838 transparent #383838;
 }
 
@@ -1154,8 +1154,8 @@ PopupRoot {
 
 .color-chip-btn {
     -fx-border-color: rgba(255, 255, 255, 0.2);
-    -fx-border-radius: 3px;
-    -fx-background-radius: 3px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
     -fx-cursor: hand;
     -fx-padding: 0;
 }
@@ -1224,8 +1224,8 @@ PopupRoot {
 .project-explorer-expand-btn {
     -fx-background-color: #171717;
     -fx-border-color: #333333;
-    -fx-border-radius: 3px;
-    -fx-background-radius: 3px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
     -fx-padding: 3 6;
     -fx-cursor: hand;
 }
@@ -1271,7 +1271,7 @@ PopupRoot {
 }
 
 .chaser-tap-btn {
-    -fx-background-color: #27272A;
+    -fx-background-color: #2C2C2C;
     -fx-text-fill: #E4E4E7;
     -fx-border-color: #3F3F46;
     -fx-border-radius: 4px;
@@ -1287,7 +1287,7 @@ PopupRoot {
 }
 
 .chaser-tap-btn:pressed {
-    -fx-background-color: #18181B;
+    -fx-background-color: #1E1E1E;
 }
 
 .chaser-add-step-btn {
@@ -1412,7 +1412,7 @@ PopupRoot {
 }
 
 .stage-fixture-square:hover {
-    -fx-border-color: #64748B;
+    -fx-border-color: #525252;
 }
 
 .stage-fixture-square-selected {
@@ -1425,11 +1425,11 @@ PopupRoot {
 }
 
 .stage-fixture-badge {
-    -fx-background-color: #18181B;
+    -fx-background-color: #1E1E1E;
     -fx-border-color: #52525B;
     -fx-border-width: 1px;
-    -fx-background-radius: 3px;
-    -fx-border-radius: 3px;
+    -fx-background-radius: 4px;
+    -fx-border-radius: 4px;
     -fx-padding: 2 6;
     -fx-text-fill: #F3F4F6;
     -fx-font-size: 10px;
@@ -1476,7 +1476,7 @@ PopupRoot {
 }
 
 .header-tool-btn:hover {
-    -fx-background-color: #27272A;
+    -fx-background-color: #2C2C2C;
 }
 
 .header-tool-btn:pressed {
@@ -1712,8 +1712,8 @@ PopupRoot {
     -fx-min-height: 20px;
     -fx-pref-height: 20px;
     -fx-max-height: 20px;
-    -fx-background-radius: 3px;
-    -fx-border-radius: 3px;
+    -fx-background-radius: 4px;
+    -fx-border-radius: 4px;
     -fx-border-width: 1px;
     -fx-background-color: #1E1E1E;
     -fx-border-color: #333333;
@@ -1784,8 +1784,8 @@ PopupRoot {
     -fx-text-fill: #FFFFFF;
     -fx-font-size: 11px;
     -fx-border-color: #10B981;
-    -fx-border-radius: 3px;
-    -fx-background-radius: 3px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
     -fx-padding: 2 5;
 }
 
@@ -1869,7 +1869,7 @@ PopupRoot {
 .dialog-underline-tab-bar {
     -fx-spacing: 12px;
     -fx-padding: 0 0 0 2;
-    -fx-border-color: transparent transparent #27272A transparent;
+    -fx-border-color: transparent transparent #2C2C2C transparent;
     -fx-border-width: 0 0 1 0;
 }
 
@@ -1897,11 +1897,11 @@ PopupRoot {
 }
 
 .support-dialog-card {
-    -fx-background-color: #18181B;
-    -fx-border-color: #27272A;
+    -fx-background-color: #1E1E1E;
+    -fx-border-color: #2C2C2C;
     -fx-border-width: 1px;
-    -fx-background-radius: 6px;
-    -fx-border-radius: 6px;
+    -fx-background-radius: 4px;
+    -fx-border-radius: 4px;
     -fx-padding: 16px;
 }
 
@@ -1950,7 +1950,7 @@ PopupRoot {
 .support-chat-scroll {
     -fx-background-color: transparent;
     -fx-background: transparent;
-    -fx-border-color: #27272A;
+    -fx-border-color: #2C2C2C;
     -fx-border-width: 1px;
     -fx-background-radius: 4px;
     -fx-border-radius: 4px;
@@ -1964,8 +1964,8 @@ PopupRoot {
     -fx-background-color: #222227;
     -fx-border-color: #383842;
     -fx-border-width: 1px;
-    -fx-background-radius: 6px;
-    -fx-border-radius: 6px;
+    -fx-background-radius: 4px;
+    -fx-border-radius: 4px;
     -fx-padding: 10px 14px;
 }
 
@@ -1973,8 +1973,8 @@ PopupRoot {
     -fx-background-color: #262226;
     -fx-border-color: #F87171;
     -fx-border-width: 1px;
-    -fx-background-radius: 6px;
-    -fx-border-radius: 6px;
+    -fx-background-radius: 4px;
+    -fx-border-radius: 4px;
     -fx-padding: 10px 14px;
 }
 

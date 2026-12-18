@@ -116,26 +116,32 @@ class HeaderBarTest {
     }
 
     @Test
-    @DisplayName("Sollte bei triggerBeatPulse die CSS-Klasse tap-flash auf dem Button aktivieren")
+    @DisplayName("Sollte bei triggerBeatPulse die CSS-Klasse tap-flash aktivieren, wenn Live aktiv ist")
     void shouldApplyTapFlashClassOnBeatPulse() {
         HeaderBar headerBar = new HeaderBar();
+        assertThat(headerBar.isLiveBeatPulseEnabled()).isFalse();
+
+        headerBar.setLiveBeatPulseEnabled(true);
         headerBar.triggerBeatPulse();
 
         assertThat(headerBar.getTapTempoButton().getStyleClass()).contains("tap-flash");
     }
 
     @Test
-    @DisplayName("Sollte Live-Beat-Blinken deaktivieren können und TempoNumpadPopup bereitstellen")
+    @DisplayName("Sollte Live-Beat-Blinken standardmäßig aus haben, umschaltbar sein und TempoNumpadPopup bereitstellen")
     void shouldToggleLiveBeatPulseAndProvideNumpadPopup() {
         HeaderBar headerBar = new HeaderBar();
         assertThat(headerBar.getTempoNumpadPopup()).isNotNull();
+        assertThat(headerBar.isLiveBeatPulseEnabled()).isFalse();
 
-        headerBar.setLiveBeatPulseEnabled(false);
         headerBar.triggerBeatPulse();
         assertThat(headerBar.getTapTempoButton().getStyleClass()).doesNotContain("tap-flash");
 
         headerBar.setLiveBeatPulseEnabled(true);
         headerBar.triggerBeatPulse();
         assertThat(headerBar.getTapTempoButton().getStyleClass()).contains("tap-flash");
+
+        headerBar.setLiveBeatPulseEnabled(false);
+        assertThat(headerBar.getTapTempoButton().getStyleClass()).doesNotContain("tap-flash");
     }
 }

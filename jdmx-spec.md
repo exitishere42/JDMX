@@ -185,6 +185,10 @@ Horizontales `SplitPane` (Standard 78% links / 22% rechts, synchronisiert mit St
 3. **UI-Skalierung & Mehrsprachigkeit:**
    - Virtuelle Viewport-Skalierung (`MainWindow` mit JavaFX `Scale`, Bereich `0.5–2.5`) inkl. proportional skalierter Popups.
    - 5 Sprachen (`de`, `en`, `ru`, `bd`, `swg`) mit Live-Umschaltung via `I18n`.
+4. **Verbindlicher UI-Designstandard (Neutral Studio Dark):**
+   - **Farben (100 % neutrales Grau, kein Blaugrau/Slate/Zinc):** Base `#121212`, Surface 1 (Panels/Bars) `#181818`, Surface 2 (Karten/Zeilen/Inputs) `#1E1E1E`, Surface 3 (Buttons/Hover) `#262626` / `#2E2E2E`, Rahmen `#2C2C2C` (Container) & `#383838` (Buttons/Inputs).
+   - **Eckenrundung:** Einheitlich **`4px`** auf allen Buttons, Inputs, Dropdowns, Listen-Zeilen, Matrix-Pads, Popups und Dialogen (`0px` nur auf angedockten Full-Bleed-Leisten, Kreis nur auf Status-LEDs).
+   - **Signalfarben:** `#38BDF8` (Fokus/Selektion), `#10B981` (Live/Aktiv), `#DC2626` (Stop/Blackout), `#F59E0B` (Fader/DMX-Adresse).
 
 ---
 

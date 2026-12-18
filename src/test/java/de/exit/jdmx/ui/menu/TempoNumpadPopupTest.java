@@ -64,7 +64,7 @@ class TempoNumpadPopupTest {
     @DisplayName("Sollte Eingabe per Clear zurücksetzen und 3 untere Buttons (T1, T2, Live) bereitstellen")
     void shouldClearInputAndProvideThreeBottomButtons() {
         TempoNumpadPopup popup = new TempoNumpadPopup();
-        popup.prepareForShow(120, true);
+        popup.prepareForShow(120, false);
 
         popup.pressDigit(1);
         popup.pressDigit(4);
@@ -80,11 +80,11 @@ class TempoNumpadPopupTest {
         assertThat(t1.getText()).isEqualTo("T1");
         assertThat(t2.getText()).isEqualTo("T2");
         assertThat(liveBtn.getText()).isEqualTo("Live");
-        assertThat(liveBtn.isSelected()).isTrue();
+        assertThat(liveBtn.isSelected()).isFalse();
 
-        AtomicBoolean liveState = new AtomicBoolean(true);
+        AtomicBoolean liveState = new AtomicBoolean(false);
         popup.setOnLiveToggled(liveState::set);
         liveBtn.fire();
-        assertThat(liveState.get()).isFalse();
+        assertThat(liveState.get()).isTrue();
     }
 }

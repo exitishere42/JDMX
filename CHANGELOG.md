@@ -6,10 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [0.40.0-SNAPSHOT] - unreleased
+## [0.40.0] - 2026-12-18
 
 ### Added
-- Ongoing development for the next release cycle.
+- **Master Tap-Tempo & Beat Clock (`TempoService`)**: Added global master BPM control (`30–300` BPM) with smoothed tap interval calculation, beat clock synchronization for synced chasers (`ChaserDefinition.syncToMasterTempo`), and `.jdmx` project persistence (`masterBpm`).
+- **Header Tap-Tempo Button & Right-Click Numpad (`TempoNumpadPopup`)**: Added a compact BPM button in the top header bar matching the DMX rate badge, with optional live beat-border pulse (`Live` toggle, off by default) and a right-click numpad popup (`T1`, `T2`, `Live`, `0–9`, `C`, `OK`).
+- **Regional Dialects (Badisch & Schwäbisch)**: Added full `bd` and `swg` localization bundles alongside `de`, `en`, and `ru`.
+
+### Changed
+- **Unified Studio Dark UI Standard**: Harmonized corner radii (`4px`) across buttons, dropdowns, popups, and matrix pads, and aligned `DeskFixtureBarView` and dialog controls to neutral dark surfaces (`#121212`–`#2E2E2E`).
+- **Dead Code & Dependency Cleanup**: Removed unused legacy UI views (`LightDeskFixtureCard`, `DeskFixtureListView`, `DmxMatrixView`, `DmxChannelCell`, `InputDockView`, `OutputDockView`), deprecated `default.jdmx` methods, and unused Maven dependencies (`javafx-media`, `h2`, `HikariCP`, `mockito-junit-jupiter`).
 
 ---
 

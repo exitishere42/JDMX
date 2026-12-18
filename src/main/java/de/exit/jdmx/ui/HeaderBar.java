@@ -89,8 +89,8 @@ public class HeaderBar extends HBox {
     /** Callback-Empfänger bei manueller BPM-Eingabe über das Rechtsklick-Numpad. */
     private IntConsumer manualBpmHandler;
 
-    /** Steuert, ob die grüne Umrandung live im Takt mitblinkt. */
-    private boolean liveBeatPulseEnabled = true;
+    /** Steuert, ob die grüne Umrandung live im Takt mitblinkt (standardmäßig aus). */
+    private boolean liveBeatPulseEnabled = false;
 
     /** Rechtsklick-Numpad-Popup für manuelle Tempo-Eingabe und Zusatz-Buttons. */
     private final TempoNumpadPopup tempoNumpadPopup = new TempoNumpadPopup();

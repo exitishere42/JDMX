@@ -64,7 +64,7 @@ public class TempoNumpadPopup extends Popup {
         tempButton1 = createBottomButton("T1");
         tempButton2 = createBottomButton("T2");
         liveToggleButton = new ToggleButton("Live");
-        liveToggleButton.setSelected(true);
+        liveToggleButton.setSelected(false);
         liveToggleButton.getStyleClass().addAll("tempo-bottom-btn", "tempo-live-btn");
         liveToggleButton.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(liveToggleButton, Priority.ALWAYS);
