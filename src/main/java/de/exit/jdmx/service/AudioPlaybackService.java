@@ -69,7 +69,6 @@ public class AudioPlaybackService implements AutoCloseable {
         private final String trackId;
         private final File audioFile;
         private final long startTimeMs;
-        private final long durationMs;
         private final AtomicBoolean active = new AtomicBoolean(false);
 
         private volatile SourceDataLine mp3Line;
@@ -77,13 +76,11 @@ public class AudioPlaybackService implements AutoCloseable {
         private volatile InputStream stream;
         private volatile Thread thread;
         private volatile long clipSeekOffsetMs = 0L;
-        private volatile boolean hardwareStarted = false;
 
-        TrackAudioChannel(String trackId, File audioFile, long startTimeMs, long durationMs) {
+        TrackAudioChannel(String trackId, File audioFile, long startTimeMs) {
             this.trackId = trackId;
             this.audioFile = audioFile;
             this.startTimeMs = startTimeMs;
-            this.durationMs = durationMs;
         }
 
         boolean isPlaying() {
@@ -102,7 +99,6 @@ public class AudioPlaybackService implements AutoCloseable {
             if (clip != null && clip.isOpen()) {
                 long us = clip.getMicrosecondPosition();
                 if (us > 0 || clip.isRunning()) {
-                    hardwareStarted = true;
                     return startTimeMs + (us / 1000L);
                 }
                 return startTimeMs + clipSeekOffsetMs;
@@ -111,7 +107,6 @@ public class AudioPlaybackService implements AutoCloseable {
             if (line != null && line.isOpen()) {
                 long us = line.getMicrosecondPosition();
                 if (us > 0 || line.isRunning()) {
-                    hardwareStarted = true;
                     return startTimeMs + clipSeekOffsetMs + (us / 1000L);
                 }
             }
@@ -125,7 +120,6 @@ public class AudioPlaybackService implements AutoCloseable {
                 return;
             }
             this.clipSeekOffsetMs = Math.max(0L, offsetWithinClipMs);
-            this.hardwareStarted = false;
             active.set(true);
 
             String name = audioFile.getName().toLowerCase();
@@ -440,7 +434,7 @@ public class AudioPlaybackService implements AutoCloseable {
 
         if (timelinePositionMs >= startMs && timelinePositionMs < endMs) {
             long offsetWithinClip = timelinePositionMs - startMs;
-            TrackAudioChannel channel = new TrackAudioChannel(track.getId(), track.getSongFile(), startMs, durMs);
+            TrackAudioChannel channel = new TrackAudioChannel(track.getId(), track.getSongFile(), startMs);
             activeChannels.put(track.getId(), channel);
             channel.start(offsetWithinClip, generation, sessionGeneration, volume);
         }
@@ -537,7 +531,7 @@ public class AudioPlaybackService implements AutoCloseable {
         this.currentPositionMs.set(safeStartMs);
         this.playing.set(true);
 
-        TrackAudioChannel singleChannel = new TrackAudioChannel("single", audioFile, 0L, Long.MAX_VALUE);
+        TrackAudioChannel singleChannel = new TrackAudioChannel("single", audioFile, 0L);
         activeChannels.put("single", singleChannel);
         singleChannel.start(safeStartMs, generation, sessionGeneration, volume);
     }

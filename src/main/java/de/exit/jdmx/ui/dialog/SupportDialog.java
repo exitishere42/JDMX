@@ -23,8 +23,6 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 /**
  * Modaler In-App Dialog für Support, Feedback und Bug-Reporting ("Fenster im Fenster").
@@ -35,7 +33,6 @@ import java.util.logging.Logger;
  */
 public class SupportDialog {
 
-    private static final Logger LOGGER = Logger.getLogger(SupportDialog.class.getName());
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm")
             .withZone(ZoneId.systemDefault());
 

@@ -27,6 +27,7 @@ import de.exit.jdmx.service.ShortcutAction;
 import de.exit.jdmx.service.FixtureLibraryService;
 import de.exit.jdmx.service.HardwareDiscoveryService;
 import de.exit.jdmx.service.ShortcutService;
+import de.exit.jdmx.service.TempoService;
 import de.exit.jdmx.service.TimelineService;
 import de.exit.jdmx.core.model.MatrixButtonDefinition;
 import de.exit.jdmx.core.model.MatrixTargetType;
@@ -50,17 +51,12 @@ import de.exit.jdmx.ui.stage.StageWorkspaceView;
 import de.exit.jdmx.ui.timeline.ShowTimelineWorkspaceView;
 import de.exit.jdmx.ui.theme.StudioTheme;
 import javafx.animation.FadeTransition;
-import javafx.animation.PauseTransition;
-import javafx.animation.SequentialTransition;
 import javafx.application.Platform;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
 import org.slf4j.Logger;
@@ -158,6 +154,9 @@ public class MainWindow extends StackPane {
     /** Zentraler DMX- und Art-Net-Service der Core-Schicht. */
     private final DmxService dmxService;
 
+    /** Zentraler Master-Tempo- und Beat-Clock-Service. */
+    private final TempoService tempoService = new TempoService();
+
     /**
      * Erstellt das Hauptfenster und initialisiert alle Basis-Komponenten.
      */
@@ -244,6 +243,7 @@ public class MainWindow extends StackPane {
                             if (currentProjectFile != null) {
                                 autoSave();
                             }
+                            tempoService.close();
                         });
                         stage.fullScreenProperty().addListener((fObs, wasFull, isFull) -> {
                             if (Boolean.TRUE.equals(isFull)) {
@@ -273,6 +273,16 @@ public class MainWindow extends StackPane {
 
         // Live DMX-Übertragungsrate an Header-Pill koppeln
         dmxService.setOnRateUpdated(rate -> javafx.application.Platform.runLater(() -> headerBar.setDmxRate(rate)));
+
+        // Master-Tempo (Tap-Tempo Button, Rechtsklick-Numpad, Live-Beat-Blinken & Chaser-Sync) verdrahten
+        headerBar.setOnTapTempo(tempoService::tap);
+        headerBar.setOnManualBpmChange(tempoService::setMasterBpm);
+        headerBar.setBpm(tempoService.getMasterBpm());
+        tempoService.addBpmChangeListener(newBpm -> Platform.runLater(() -> headerBar.setBpm(newBpm)));
+        tempoService.addBeatListener(() -> Platform.runLater(headerBar::triggerBeatPulse));
+        if (stageWorkspaceView != null) {
+            stageWorkspaceView.getChaserService().setTempoService(tempoService);
+        }
 
         // Brand Action-Menü Events
         headerBar.getActionMenu().setOnAction("new_project", this::newProject);
@@ -417,23 +427,6 @@ public class MainWindow extends StackPane {
 
     public FixtureLibraryService getFixtureLibraryService() {
         return fixtureLibraryService;
-    }
-
-    /**
-     * Erzeugt eine strukturierte Vorschau-Kachel für einen Tab mit farbigem Lucide-Icon.
-     */
-    private Node createTabPlaceholder(String title, String iconName, javafx.scene.paint.Color iconColor) {
-        VBox box = new VBox(14);
-        box.setAlignment(Pos.CENTER);
-        box.getStyleClass().add("workspace-placeholder");
-
-        LucideIcon icon = new LucideIcon(iconName, 48, iconColor);
-
-        Text titleText = new Text(title);
-        titleText.getStyleClass().add("placeholder-title");
-
-        box.getChildren().addAll(icon, titleText);
-        return box;
     }
 
     /**
@@ -889,7 +882,8 @@ public class MainWindow extends StackPane {
                 chaserDtos,
                 settingsDto,
                 matrixButtonDtos,
-                timelineDto
+                timelineDto,
+                tempoService.getMasterBpm()
         );
     }
 
@@ -907,6 +901,10 @@ public class MainWindow extends StackPane {
         }
         applyingProjectData = true;
         try {
+
+        if (data.masterBpm() != null) {
+            tempoService.setMasterBpm(data.masterBpm());
+        }
 
         // 1. Universen wiederherstellen
         if (data.universes() != null) {

@@ -33,11 +33,11 @@ class IOWorkspaceViewTest {
     }
 
     @Test
-    @DisplayName("Sollte Platzhalterbereich nach unten für zukünftige Erweiterungen besitzen")
-    void shouldHaveExpansionAreaBelow() {
+    @DisplayName("Sollte InterfaceManagerView im unteren Bereich bereitstellen")
+    void shouldHaveInterfaceManagerViewBelow() {
         IOWorkspaceView view = new IOWorkspaceView();
 
-        assertThat(view.getExpansionArea()).isNotNull();
-        assertThat(view.getChildren()).contains(view.getExpansionArea());
+        assertThat(view.getInterfaceManagerView()).isNotNull();
+        assertThat(view.getChildren()).contains(view.getInterfaceManagerView());
     }
 }

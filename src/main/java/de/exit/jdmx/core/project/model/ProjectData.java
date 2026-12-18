@@ -20,6 +20,7 @@ import java.util.List;
  * @param settings      Profileinstellungen (Sprache, Fullscreen, AutoSave, Shortcuts)
  * @param matrixButtons Liste der konfigurierten Buttons in der Button Matrix
  * @param timeline      Zustand der Show-Timeline (Songs, Tracks, Szenen-Clips, Raster)
+ * @param masterBpm     Globales Master-Tempo in BPM (optional, Standard 120)
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ProjectData(
@@ -33,7 +34,8 @@ public record ProjectData(
         List<ChaserDataDto> chasers,
         SettingsDataDto settings,
         List<MatrixButtonDataDto> matrixButtons,
-        TimelineDataDto timeline
+        TimelineDataDto timeline,
+        Integer masterBpm
 ) {
     /**
      * Aktuelle Formatversion für neue Projektdateien.
@@ -41,10 +43,17 @@ public record ProjectData(
     public static final String CURRENT_VERSION = "1.0";
 
     /**
+     * Überladener Konstruktor für Abwärtskompatibilität (ohne explizites Master-Tempo).
+     */
+    public ProjectData(String version, String projectName, String savedAt, List<UniverseDataDto> universes, List<FixtureDataDto> fixtures, List<GroupDataDto> groups, List<SceneDataDto> scenes, List<ChaserDataDto> chasers, SettingsDataDto settings, List<MatrixButtonDataDto> matrixButtons, TimelineDataDto timeline) {
+        this(version, projectName, savedAt, universes, fixtures, groups, scenes, chasers, settings, matrixButtons, timeline, null);
+    }
+
+    /**
      * Überladener Konstruktor für Abwärtskompatibilität (ohne explizite Timeline-Daten).
      */
     public ProjectData(String version, String projectName, String savedAt, List<UniverseDataDto> universes, List<FixtureDataDto> fixtures, List<GroupDataDto> groups, List<SceneDataDto> scenes, List<ChaserDataDto> chasers, SettingsDataDto settings, List<MatrixButtonDataDto> matrixButtons) {
-        this(version, projectName, savedAt, universes, fixtures, groups, scenes, chasers, settings, matrixButtons, TimelineDataDto.empty());
+        this(version, projectName, savedAt, universes, fixtures, groups, scenes, chasers, settings, matrixButtons, TimelineDataDto.empty(), null);
     }
 
     /**
@@ -93,7 +102,8 @@ public record ProjectData(
                 List.of(),
                 SettingsDataDto.defaultSettings(),
                 List.of(),
-                TimelineDataDto.empty()
+                TimelineDataDto.empty(),
+                120
         );
     }
 }

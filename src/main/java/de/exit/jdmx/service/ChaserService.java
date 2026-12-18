@@ -39,6 +39,7 @@ public class ChaserService implements AutoCloseable {
     }
 
     private final SceneService sceneService;
+    private volatile TempoService tempoService;
     private final Map<String, ChaserDefinition> chasers = new ConcurrentHashMap<>();
     private final Map<String, ChaserRunner> activeRunners = new ConcurrentHashMap<>();
     private final List<ChaserListener> listeners = new CopyOnWriteArrayList<>();
@@ -61,6 +62,15 @@ public class ChaserService implements AutoCloseable {
 
     public void removeChaserListener(ChaserListener listener) {
         listeners.remove(listener);
+    }
+
+    /**
+     * Verknüpft einen {@link TempoService}, damit synchronisierte Chaser im globalen Takt laufen.
+     *
+     * @param tempoService Zentraler Tempo-Service (oder {@code null})
+     */
+    public void setTempoService(TempoService tempoService) {
+        this.tempoService = tempoService;
     }
 
     public void registerChaser(ChaserDefinition chaser) {
@@ -281,8 +291,11 @@ public class ChaserService implements AutoCloseable {
                 sceneService.applyScene(step.getSceneId(), step.getFadeTimeMs());
                 notifyStepChanged(chaser.getId(), currentIndex);
 
-                // Haltezeit berechnen (falls BPM definiert ist, kann diese auch genutzt werden)
-                int hold = step.getHoldTimeMs();
+                // Haltezeit berechnen: bei Master-Tempo-Sync Takt aus TempoService verwenden
+                TempoService ts = tempoService;
+                int hold = (chaser.isSyncToMasterTempo() && ts != null)
+                        ? ts.getBeatIntervalMs()
+                        : step.getHoldTimeMs();
                 scheduleNextStep(hold);
             }
         }

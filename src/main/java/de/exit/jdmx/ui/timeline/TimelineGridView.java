@@ -29,8 +29,6 @@ import javafx.scene.shape.StrokeType;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
-import javafx.stage.FileChooser;
-import de.exit.jdmx.ui.icon.LucideIcon;
 
 import java.io.File;
 import java.util.HashMap;
@@ -694,16 +692,6 @@ public class TimelineGridView extends Pane {
      */
     public TimelineContextMenu getTimelineContextMenu() {
         return timelineContextMenu;
-    }
-
-    private void handleAssignSongViaChooser(TimelineTrack targetTrack) {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle("Song für " + targetTrack.getName() + " auswählen");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Audiodateien (*.mp3, *.wav)", "*.mp3", "*.wav"));
-        File chosen = chooser.showOpenDialog(getScene() != null ? getScene().getWindow() : null);
-        if (chosen != null) {
-            service.assignSongToTrack(targetTrack.getId(), chosen);
-        }
     }
 
     private void handleSeek(double x) {

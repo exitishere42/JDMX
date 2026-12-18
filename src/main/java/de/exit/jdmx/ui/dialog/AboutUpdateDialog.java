@@ -22,10 +22,6 @@ import javafx.scene.paint.Color;
 
 import java.awt.Desktop;
 import java.net.URI;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -514,10 +510,6 @@ public class AboutUpdateDialog {
         btnRetry.setOnAction(e -> checkForUpdates());
 
         actionButtonBox.getChildren().setAll(btnRetry);
-    }
-
-    private String formatTimestamp(String raw) {
-        return UpdateService.formatDisplayTimestamp(raw);
     }
 
     private void openUrl(String url) {

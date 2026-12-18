@@ -1,7 +1,5 @@
 package de.exit.jdmx.core.artnet;
 
-import java.util.Arrays;
-
 /**
  * Erstellt binär-konforme Art-Net 4 DMX-Pakete (OpDmx / OpOutput, OpCode {@code 0x5000})
  * gemäß der offiziellen Artistic Licence Art-Net Spezifikation.

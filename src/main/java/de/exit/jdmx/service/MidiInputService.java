@@ -44,7 +44,6 @@ public class MidiInputService {
 
     private volatile Integer learningButtonIndex = null;
     private volatile Consumer<MidiBinding> learnCallback = null;
-    private volatile boolean initialized = false;
 
     /**
      * Erstellt einen neuen {@link MidiInputService}.
@@ -66,7 +65,6 @@ public class MidiInputService {
      * Sucht nach neuen, noch nicht geöffneten MIDI-Eingangsgeräten und hängt den Receiver an.
      */
     public synchronized void refreshDevices() {
-        initialized = true;
         try {
             MidiDevice.Info[] infos = MidiSystem.getMidiDeviceInfo();
             for (MidiDevice.Info info : infos) {
@@ -115,7 +113,6 @@ public class MidiInputService {
             }
         }
         openedDevices.clear();
-        initialized = false;
     }
 
     /**

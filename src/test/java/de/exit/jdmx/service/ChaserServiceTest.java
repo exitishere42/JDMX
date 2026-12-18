@@ -141,4 +141,37 @@ class ChaserServiceTest {
         chaserService.stop("chaser-play");
         assertThat(chaserService.isPlaying("chaser-play")).isFalse();
     }
+
+    @Test
+    @DisplayName("Sollte bei aktiviertem Master-Tempo-Sync im Takt des TempoService weiterschalten")
+    void shouldAdvanceStepsAtMasterTempoWhenSynced() throws InterruptedException {
+        try (TempoService tempoService = new TempoService(false)) {
+            tempoService.setMasterBpm(300); // 200 ms Beat-Intervall
+            chaserService.setTempoService(tempoService);
+
+            ChaserDefinition chaser = new ChaserDefinition("chaser-sync", "Tempo Sync");
+            chaser.setSyncToMasterTempo(true);
+            // Sehr lange eigene Hold-Time (5000 ms), die vom Master-Tempo (200 ms) überschrieben wird
+            chaser.addStep(new ChaserStep("s1", "scene-a", 5000, 0));
+            chaser.addStep(new ChaserStep("s2", "scene-b", 5000, 0));
+            chaserService.registerChaser(chaser);
+
+            CountDownLatch stepLatch = new CountDownLatch(3);
+            chaserService.addChaserListener(new ChaserService.ChaserListener() {
+                @Override
+                public void onStepChanged(String chaserId, int stepIndex) {
+                    if ("chaser-sync".equals(chaserId)) {
+                        stepLatch.countDown();
+                    }
+                }
+
+                @Override
+                public void onStateChanged(String chaserId, boolean isPlaying) {}
+            });
+
+            chaserService.play("chaser-sync");
+            assertThat(stepLatch.await(1500, TimeUnit.MILLISECONDS)).isTrue();
+            chaserService.stop("chaser-sync");
+        }
+    }
 }

@@ -5,7 +5,6 @@ import de.exit.jdmx.ui.MainWindow;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.util.Objects;
@@ -90,15 +89,6 @@ public class IOWorkspaceView extends VBox {
     }
 
     public InterfaceManagerView getInterfaceManagerView() {
-        return interfaceManagerView;
-    }
-
-    /**
-     * Abwärtskompatibler Getter für den unteren Bereich (liefert den InterfaceManagerView als Region).
-     *
-     * @return Unterer Inhaltsbereich
-     */
-    public Region getExpansionArea() {
         return interfaceManagerView;
     }
 }

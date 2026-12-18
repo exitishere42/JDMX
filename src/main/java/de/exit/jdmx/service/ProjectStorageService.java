@@ -23,7 +23,6 @@ import java.io.IOException;
 public class ProjectStorageService {
 
     private static final Logger log = LoggerFactory.getLogger(ProjectStorageService.class);
-    private static final String DEFAULT_PROJECT_FILENAME = "default.jdmx";
 
     private final ObjectMapper objectMapper;
     private final File projectsDirectory;
@@ -91,23 +90,6 @@ public class ProjectStorageService {
     }
 
     /**
-     * @deprecated default.jdmx wird nicht mehr unterstützt. Projekte müssen explizit benannt/geladen werden.
-     */
-    @Deprecated
-    public File getDefaultProjectFile() {
-        return new File(getProjectsDirectory(), DEFAULT_PROJECT_FILENAME);
-    }
-
-    /**
-     * @deprecated default.jdmx wird nicht mehr unterstützt.
-     */
-    @Deprecated
-    public boolean hasDefaultProject() {
-        File file = getDefaultProjectFile();
-        return file.exists() && file.isFile() && file.length() > 0;
-    }
-
-    /**
      * Speichert die übergebenen Projektdaten in einer Datei.
      *
      * @param project    Die zu speichernden Projektdaten
@@ -145,21 +127,5 @@ public class ProjectStorageService {
         ProjectData project = objectMapper.readValue(sourceFile, ProjectData.class);
         log.info("Projekt erfolgreich geladen aus: {} (Name: '{}')", sourceFile.getAbsolutePath(), project.projectName());
         return project;
-    }
-
-    /**
-     * @deprecated default.jdmx wird nicht mehr unterstützt.
-     */
-    @Deprecated
-    public void saveDefaultProject(ProjectData project) throws IOException {
-        saveProject(project, getDefaultProjectFile());
-    }
-
-    /**
-     * @deprecated default.jdmx wird nicht mehr unterstützt.
-     */
-    @Deprecated
-    public ProjectData loadDefaultProject() throws IOException {
-        return loadProject(getDefaultProjectFile());
     }
 }

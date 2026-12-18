@@ -3,6 +3,7 @@ package de.exit.jdmx.ui;
 import de.exit.jdmx.core.i18n.I18n;
 import de.exit.jdmx.ui.icon.LucideIcon;
 import de.exit.jdmx.ui.menu.BrandActionMenu;
+import de.exit.jdmx.ui.menu.TempoNumpadPopup;
 import de.exit.jdmx.ui.theme.StudioTheme;
 import javafx.animation.FadeTransition;
 import javafx.animation.PauseTransition;
@@ -22,6 +23,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -35,6 +37,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 /**
  * Die allumfassende, ultra-kompakte All-in-One Kopfzeile (Single Top-Bar) von JDMX.
@@ -49,8 +52,20 @@ public class HeaderBar extends HBox {
     /** Index des aktuell aktiven Tabs. */
     private final IntegerProperty activeTabIndex = new SimpleIntegerProperty(0);
 
+    /** Minimal zulässiger BPM-Wert für den Tap-Tempo-Button. */
+    private static final int MIN_BPM = 30;
+    /** Maximal zulässiger BPM-Wert für den Tap-Tempo-Button. */
+    private static final int MAX_BPM = 300;
+    /** Standard-BPM-Wert beim Start der HeaderBar. */
+    private static final int DEFAULT_BPM = 120;
+    /** Maximale Pause zwischen zwei Taps (ms), bevor eine neue Serie beginnt. */
+    private static final long TAP_RESET_THRESHOLD_MS = 2_000L;
+
     /** Zustand des globalen Blackouts. */
     private final BooleanProperty blackoutActive = new SimpleBooleanProperty(false);
+
+    /** Aktuell angezeigter BPM-Wert des Tap-Tempo-Buttons. */
+    private final IntegerProperty bpm = new SimpleIntegerProperty(DEFAULT_BPM);
 
     /** Zurück- und Vor-Knopf (Undo & Redo). */
     private final Button btnUndo = new Button();
@@ -67,6 +82,24 @@ public class HeaderBar extends HBox {
 
     /** Callback-Empfänger bei Blackout-Toggle. */
     private Consumer<Boolean> blackoutHandler;
+
+    /** Callback-Empfänger bei Klick auf den Tap-Tempo-Button. */
+    private Runnable tapTempoHandler;
+
+    /** Callback-Empfänger bei manueller BPM-Eingabe über das Rechtsklick-Numpad. */
+    private IntConsumer manualBpmHandler;
+
+    /** Steuert, ob die grüne Umrandung live im Takt mitblinkt. */
+    private boolean liveBeatPulseEnabled = true;
+
+    /** Rechtsklick-Numpad-Popup für manuelle Tempo-Eingabe und Zusatz-Buttons. */
+    private final TempoNumpadPopup tempoNumpadPopup = new TempoNumpadPopup();
+
+    /** Zeitstempel des letzten Taps in Millisekunden (UI-Vorschau). */
+    private long lastTapTimestampMs = -1L;
+
+    /** Geglättetes Intervall zwischen zwei Taps in Millisekunden. */
+    private double smoothedIntervalMs = -1.0;
 
     /** Liste der 5 ToggleButtons für die Workspace-Tabs. */
     private final List<ToggleButton> tabButtons = new ArrayList<>();
@@ -85,6 +118,7 @@ public class HeaderBar extends HBox {
     private SequentialTransition statusTransition;
 
     private final ToggleButton blackoutBtn;
+    private final Button tapTempoBtn;
     private final Button stopBtn;
 
     /**
@@ -117,10 +151,11 @@ public class HeaderBar extends HBox {
 
         // 4. Rechte Steuerungs- & Statusleiste
         this.blackoutBtn = createBlackoutButton();
+        this.tapTempoBtn = createTapTempoButton();
         HBox trafficPill = createTrafficPill();
         this.stopBtn = createStopButton();
 
-        HBox rightBox = new HBox(8, blackoutBtn, trafficPill, stopBtn);
+        HBox rightBox = new HBox(8, blackoutBtn, tapTempoBtn, trafficPill, stopBtn);
         rightBox.setAlignment(Pos.CENTER_RIGHT);
 
         getChildren().addAll(brandButton, undoRedoBox, separator, tabsBox, spacer, headerStatusBox, rightBox);
@@ -385,6 +420,105 @@ public class HeaderBar extends HBox {
     }
 
     /**
+     * Erzeugt den grünen, viereckigen Tap-Tempo-Button mit aktueller BPM-Anzeige.
+     *
+     * @return Konfigurierter Tap-Tempo-Button
+     */
+    private Button createTapTempoButton() {
+        Button btn = new Button(String.valueOf(bpm.get()));
+        btn.getStyleClass().add("btn-tap-tempo");
+        btn.setTooltip(new Tooltip(I18n.get("action.tap_tempo")));
+
+        bpm.addListener((obs, oldVal, newVal) -> btn.setText(String.valueOf(newVal.intValue())));
+
+        btn.setOnAction(e -> {
+            if (tapTempoHandler != null) {
+                tapTempoHandler.run();
+            } else {
+                recordTapAt(System.currentTimeMillis());
+                triggerBeatPulse();
+            }
+        });
+
+        tempoNumpadPopup.setOnBpmConfirmed(newBpm -> {
+            setBpm(newBpm);
+            if (manualBpmHandler != null) {
+                manualBpmHandler.accept(newBpm);
+            }
+        });
+        tempoNumpadPopup.setOnLiveToggled(this::setLiveBeatPulseEnabled);
+
+        btn.setOnMouseClicked(e -> {
+            if (e.getButton() == MouseButton.SECONDARY) {
+                e.consume();
+                if (tempoNumpadPopup.isShowing()) {
+                    tempoNumpadPopup.hide();
+                } else {
+                    Bounds bounds = btn.localToScreen(btn.getBoundsInLocal());
+                    if (bounds != null && btn.getScene() != null && btn.getScene().getWindow() != null) {
+                        double scale = 1.0;
+                        if (btn.getScene().getRoot() instanceof MainWindow mw) {
+                            scale = mw.getSettingsService().getUiScale();
+                        }
+                        tempoNumpadPopup.setScale(scale);
+                        tempoNumpadPopup.prepareForShow(getBpm(), isLiveBeatPulseEnabled());
+                        tempoNumpadPopup.show(btn.getScene().getWindow(), bounds.getMinX(), bounds.getMaxY() + 4);
+                    }
+                }
+            }
+        });
+
+        return btn;
+    }
+
+    /**
+     * Löst ein kurzes visuelles Beat-Aufleuchten (grüne Umrandung) auf dem Tap-Tempo-Button aus,
+     * sofern {@link #isLiveBeatPulseEnabled()} aktiv ist.
+     */
+    public void triggerBeatPulse() {
+        if (!liveBeatPulseEnabled) {
+            return;
+        }
+        triggerTapFlash(tapTempoBtn);
+    }
+
+    /**
+     * Löst ein kurzes visuelles Beat-Aufleuchten auf dem Tap-Tempo-Button aus.
+     *
+     * @param btn Ziel-Button
+     */
+    private void triggerTapFlash(Button btn) {
+        if (!btn.getStyleClass().contains("tap-flash")) {
+            btn.getStyleClass().add("tap-flash");
+        }
+        PauseTransition flash = new PauseTransition(Duration.millis(110));
+        flash.setOnFinished(ev -> btn.getStyleClass().remove("tap-flash"));
+        flash.play();
+    }
+
+    /**
+     * Erfasst einen Tap-Zeitstempel in Millisekunden und aktualisiert den angezeigten BPM-Wert.
+     * Pausen über {@value #TAP_RESET_THRESHOLD_MS} ms starten automatisch eine neue Tap-Serie.
+     *
+     * @param timestampMillis Zeitstempel des Taps in Millisekunden
+     */
+    void recordTapAt(long timestampMillis) {
+        if (lastTapTimestampMs > 0L) {
+            long delta = timestampMillis - lastTapTimestampMs;
+            if (delta > 0L && delta <= TAP_RESET_THRESHOLD_MS) {
+                smoothedIntervalMs = smoothedIntervalMs < 0.0
+                        ? delta
+                        : (smoothedIntervalMs * 0.4 + delta * 0.6);
+                int calculatedBpm = (int) Math.round(60_000.0 / smoothedIntervalMs);
+                setBpm(calculatedBpm);
+            } else if (delta > TAP_RESET_THRESHOLD_MS) {
+                smoothedIntervalMs = -1.0;
+            }
+        }
+        lastTapTimestampMs = timestampMillis;
+    }
+
+    /**
      * Aktualisiert den angezeigten DMX-Paketrate-Text.
      *
      * @param packetsPerSecond Aktuelle Paketrate
@@ -485,6 +619,9 @@ public class HeaderBar extends HBox {
         if (blackoutBtn != null) {
             blackoutBtn.setText(I18n.get("action.blackout").toUpperCase());
         }
+        if (tapTempoBtn != null) {
+            tapTempoBtn.setTooltip(new Tooltip(I18n.get("action.tap_tempo")));
+        }
         if (stopBtn != null) {
             stopBtn.setTooltip(new Tooltip(I18n.get("action.stop")));
         }
@@ -507,6 +644,91 @@ public class HeaderBar extends HBox {
 
     public void setOnRedo(Runnable handler) {
         this.redoHandler = handler;
+    }
+
+    /**
+     * Registriert einen optionalen Callback für Klicks auf den Tap-Tempo-Button.
+     *
+     * @param handler Auszuführender Handler bei Tap-Klick
+     */
+    public void setOnTapTempo(Runnable handler) {
+        this.tapTempoHandler = handler;
+    }
+
+    /**
+     * Registriert einen Callback für manuelle BPM-Änderungen über das Rechtsklick-Numpad.
+     *
+     * @param handler Callback mit dem neuen BPM-Wert
+     */
+    public void setOnManualBpmChange(IntConsumer handler) {
+        this.manualBpmHandler = handler;
+    }
+
+    /**
+     * Gibt an, ob das Live-Beat-Blinken der grünen Button-Umrandung aktiv ist.
+     *
+     * @return {@code true}, wenn das Blinken im Takt aktiviert ist
+     */
+    public boolean isLiveBeatPulseEnabled() {
+        return liveBeatPulseEnabled;
+    }
+
+    /**
+     * Aktiviert oder deaktiviert das Live-Beat-Blinken der grünen Umrandung.
+     *
+     * @param enabled {@code true} für aktives Blinken im Takt
+     */
+    public void setLiveBeatPulseEnabled(boolean enabled) {
+        this.liveBeatPulseEnabled = enabled;
+        if (!enabled) {
+            tapTempoBtn.getStyleClass().remove("tap-flash");
+        }
+    }
+
+    /**
+     * Liefert das Rechtsklick-Numpad-Popup für den Tap-Tempo-Button.
+     *
+     * @return {@link TempoNumpadPopup} Instanz
+     */
+    public TempoNumpadPopup getTempoNumpadPopup() {
+        return tempoNumpadPopup;
+    }
+
+    /**
+     * Liefert den grünen Tap-Tempo-Button der HeaderBar.
+     *
+     * @return Tap-Tempo-Button
+     */
+    public Button getTapTempoButton() {
+        return tapTempoBtn;
+    }
+
+    /**
+     * Liefert den aktuell angezeigten BPM-Wert.
+     *
+     * @return BPM-Wert im Bereich 30..300
+     */
+    public int getBpm() {
+        return bpm.get();
+    }
+
+    /**
+     * Setzt den angezeigten BPM-Wert (begrenzt auf 30..300 BPM).
+     *
+     * @param newBpm Neuer BPM-Wert
+     */
+    public void setBpm(int newBpm) {
+        int clamped = Math.max(MIN_BPM, Math.min(MAX_BPM, newBpm));
+        this.bpm.set(clamped);
+    }
+
+    /**
+     * Liefert die beobachtbare BPM-Property für Bindings.
+     *
+     * @return BPM-Property
+     */
+    public IntegerProperty bpmProperty() {
+        return bpm;
     }
 
     /**

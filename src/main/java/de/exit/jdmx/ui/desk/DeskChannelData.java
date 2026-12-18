@@ -3,8 +3,6 @@ package de.exit.jdmx.ui.desk;
 import de.exit.jdmx.core.model.ChannelType;
 import javafx.scene.paint.Color;
 
-import java.util.Objects;
-
 /**
  * Leichtgewichtige Zustandsdaten eines DMX-Kanalbalkens im {@link CanvasDeskView}.
  * <p>

@@ -15,6 +15,7 @@ public class ChaserDefinition {
     private String name;
     private double bpm;
     private ChaserDirection direction;
+    private boolean syncToMasterTempo = false;
     private final List<ChaserStep> steps = new ArrayList<>();
     private final Random random = new Random();
 
@@ -47,6 +48,24 @@ public class ChaserDefinition {
 
     public void setBpm(double bpm) {
         this.bpm = Math.max(1.0, Math.min(999.0, bpm));
+    }
+
+    /**
+     * Gibt an, ob dieser Chaser seine Schrittdauer am globalen {@code TempoService} ausrichtet.
+     *
+     * @return {@code true} bei Synchronisation mit dem Master-Tempo
+     */
+    public boolean isSyncToMasterTempo() {
+        return syncToMasterTempo;
+    }
+
+    /**
+     * Aktiviert oder deaktiviert die Synchronisation dieses Chasers mit dem globalen Master-Tempo.
+     *
+     * @param syncToMasterTempo {@code true} für Master-Tempo-Sync
+     */
+    public void setSyncToMasterTempo(boolean syncToMasterTempo) {
+        this.syncToMasterTempo = syncToMasterTempo;
     }
 
     public ChaserDirection getDirection() {

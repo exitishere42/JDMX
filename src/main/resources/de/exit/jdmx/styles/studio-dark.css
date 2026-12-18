@@ -238,6 +238,113 @@ PopupRoot {
     -fx-background-color: #991B1B;
 }
 
+/* TAP-TEMPO Button (DMX-Traffic-Pill-Look: dunkelgrau mit grünem Text, grüner Rand beim Klicken) */
+.btn-tap-tempo {
+    -fx-background-color: #202020;
+    -fx-text-fill: #10B981;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-padding: 6 10 6 10;
+    -fx-min-width: 44px;
+    -fx-min-height: 30px;
+    -fx-pref-height: 30px;
+    -fx-background-radius: 4px;
+    -fx-cursor: hand;
+    -fx-border-color: #333333;
+    -fx-border-width: 1;
+    -fx-border-radius: 4px;
+    -fx-alignment: CENTER;
+}
+
+.btn-tap-tempo:hover {
+    -fx-background-color: #282828;
+    -fx-border-color: #444444;
+}
+
+.btn-tap-tempo:pressed,
+.btn-tap-tempo.tap-flash {
+    -fx-background-color: #202020;
+    -fx-border-color: #10B981;
+}
+
+/* Tempo Numpad Rechtsklick-Popup */
+.tempo-numpad-popup {
+    -fx-padding: 10px;
+}
+
+.tempo-numpad-display {
+    -fx-background-color: #141414;
+    -fx-border-color: #333333;
+    -fx-border-width: 1;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-padding: 6 10 6 10;
+    -fx-text-fill: #10B981;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.tempo-numpad-key {
+    -fx-background-color: #262626;
+    -fx-text-fill: #E4E4E7;
+    -fx-border-color: #383838;
+    -fx-border-width: 1;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-min-height: 32px;
+    -fx-cursor: hand;
+}
+
+.tempo-numpad-key:hover {
+    -fx-background-color: #323232;
+    -fx-border-color: #52525B;
+}
+
+.tempo-numpad-key:pressed {
+    -fx-background-color: #1E1E1E;
+}
+
+.tempo-numpad-clear {
+    -fx-text-fill: #F87171;
+}
+
+.tempo-numpad-ok {
+    -fx-background-color: #142318;
+    -fx-border-color: #10B981;
+    -fx-text-fill: #10B981;
+}
+
+.tempo-numpad-ok:hover {
+    -fx-background-color: #193020;
+}
+
+.tempo-bottom-btn {
+    -fx-background-color: #202020;
+    -fx-text-fill: #A1A1AA;
+    -fx-border-color: #333333;
+    -fx-border-width: 1;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-min-height: 28px;
+    -fx-padding: 4 6 4 6;
+    -fx-cursor: hand;
+}
+
+.tempo-bottom-btn:hover {
+    -fx-background-color: #2A2A2A;
+    -fx-text-fill: #FFFFFF;
+}
+
+.tempo-live-btn:selected {
+    -fx-background-color: #142318;
+    -fx-border-color: #10B981;
+    -fx-text-fill: #10B981;
+}
+
 /* Haupt-Viewport / Arbeitsfläche */
 .main-viewport {
     -fx-background-color: #121212;
@@ -1357,144 +1464,6 @@ PopupRoot {
     -fx-padding: 16px 18px;
 }
 
-.io-docks-split {
-    -fx-background-color: transparent;
-    -fx-padding: 0;
-}
-/* Untere Hälfte: DMX Matrix */
-.dmx-matrix-view {
-    -fx-background-color: #1E1E1E;
-    -fx-border-color: #2C2C2C;
-    -fx-border-width: 1px;
-    -fx-border-radius: 4px;
-    -fx-background-radius: 4px;
-}
-
-.matrix-title-label {
-    -fx-font-size: 12px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #FFFFFF;
-}
-
-.matrix-universe-tab {
-    -fx-background-color: #141414;
-    -fx-border-color: #282828;
-    -fx-border-width: 1px;
-    -fx-border-radius: 3px;
-    -fx-background-radius: 3px;
-    -fx-text-fill: #71717A;
-    -fx-font-size: 11px;
-    -fx-padding: 3 8;
-    -fx-cursor: hand;
-}
-
-.matrix-universe-tab:selected {
-    -fx-background-color: #2A2A2A;
-    -fx-border-color: #3F3F46;
-    -fx-text-fill: #FFFFFF;
-    -fx-font-weight: bold;
-}
-
-.matrix-filter-btn {
-    -fx-background-color: #141414;
-    -fx-border-color: #282828;
-    -fx-border-width: 1px;
-    -fx-border-radius: 3px;
-    -fx-background-radius: 3px;
-    -fx-text-fill: #71717A;
-    -fx-font-size: 11px;
-    -fx-padding: 3 8;
-    -fx-cursor: hand;
-}
-
-.matrix-filter-btn:selected {
-    -fx-background-color: #262626;
-    -fx-border-color: #383838;
-    -fx-text-fill: #FFFFFF;
-    -fx-font-weight: bold;
-}
-
-.matrix-rate-pill {
-    -fx-background-color: #142318;
-    -fx-border-color: #064E3B;
-    -fx-border-width: 1px;
-    -fx-border-radius: 4px;
-    -fx-background-radius: 4px;
-    -fx-text-fill: #34D399;
-    -fx-font-size: 11px;
-    -fx-font-weight: bold;
-    -fx-padding: 2 8;
-}
-
-.dmx-matrix-scroll {
-    -fx-background-color: transparent;
-    -fx-border-color: transparent;
-}
-
-.dmx-matrix-scroll > .viewport {
-    -fx-background-color: #141414;
-    -fx-border-color: #262626;
-    -fx-border-width: 1px;
-    -fx-border-radius: 4px;
-    -fx-background-radius: 4px;
-}
-
-.dmx-matrix-rows-container {
-    -fx-background-color: transparent;
-}
-
-.dmx-matrix-row {
-    -fx-alignment: center-left;
-}
-
-.matrix-row-label {
-    -fx-font-family: monospace;
-    -fx-font-size: 11px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #71717A;
-    -fx-padding: 0 6 0 0;
-}
-
-.dmx-matrix-bank {
-    -fx-alignment: center-left;
-}
-
-/* Einzelne DMX-Kanal-Vierecke (16 Spalten Raster) */
-.dmx-channel-cell {
-    -fx-background-color: #181818;
-    -fx-border-color: #282828;
-    -fx-border-width: 1px;
-    -fx-border-radius: 4px;
-    -fx-background-radius: 4px;
-    -fx-alignment: center;
-    -fx-cursor: default;
-}
-
-.dmx-channel-cell:hover {
-    -fx-border-color: #71717A;
-    -fx-scale-x: 1.06;
-    -fx-scale-y: 1.06;
-}
-
-.dmx-channel-cell-active:hover {
-    -fx-border-color: #34D399;
-    -fx-scale-x: 1.06;
-    -fx-scale-y: 1.06;
-}
-
-.dmx-channel-number {
-    -fx-font-size: 10px;
-    -fx-text-fill: #71717A;
-    -fx-font-family: monospace;
-}
-
-.dmx-channel-value {
-    -fx-font-size: 12px;
-    -fx-text-fill: #52525B;
-    -fx-font-family: monospace;
-}
-
-
 /* Header Tool Buttons (Undo, Redo) */
 .header-tool-btn {
     -fx-background-color: transparent;
@@ -1541,101 +1510,8 @@ PopupRoot {
     -fx-font-size: 11px;
 }
 
-.desk-action-btn {
-    -fx-background-color: #282828;
-    -fx-text-fill: #E4E4E7;
-    -fx-border-color: #383838;
-    -fx-border-radius: 4px;
-    -fx-background-radius: 4px;
-    -fx-padding: 4 10 4 10;
-    -fx-font-size: 11px;
-    -fx-cursor: hand;
-}
-
-.desk-action-btn:hover {
-    -fx-background-color: #383838;
-}
-
-.desk-action-btn:pressed {
-    -fx-background-color: #484848;
-}
-
-.desk-bank-btn {
-    -fx-background-color: #202024;
-    -fx-text-fill: #A1A1AA;
-    -fx-border-color: #2E2E33;
-    -fx-border-radius: 4px;
-    -fx-background-radius: 4px;
-    -fx-padding: 3 8 3 8;
-    -fx-font-size: 10px;
-    -fx-font-family: monospace;
-    -fx-cursor: hand;
-}
-
-.desk-bank-btn:hover {
-    -fx-background-color: #2A2A30;
-    -fx-text-fill: #F4F4F5;
-}
-
-.desk-bank-btn.active {
-    -fx-background-color: #1E293B;
-    -fx-text-fill: #38BDF8;
-    -fx-border-color: #38BDF8;
-    -fx-font-weight: bold;
-}
-
-.desk-bank-scrollpane,
-.desk-fixture-scrollpane {
-    -fx-background-color: transparent;
-    -fx-background: transparent;
-}
-
 .canvas-desk-view {
     -fx-background-color: #121212;
-}
-
-.desk-canvas-scrollbar {
-    -fx-background-color: #18181B;
-    -fx-pref-height: 8px;
-}
-
-.desk-bottom-bar {
-    -fx-background-color: #18181B;
-    -fx-border-color: #27272A;
-    -fx-border-width: 1 0 0 0;
-}
-
-.desk-bottom-label {
-    -fx-font-size: 11px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #71717A;
-}
-
-.desk-fixture-card {
-    -fx-background-color: #222226;
-    -fx-border-color: #33333A;
-    -fx-border-width: 1;
-    -fx-border-radius: 4px;
-    -fx-background-radius: 4px;
-    -fx-padding: 4 10 4 8;
-    -fx-cursor: hand;
-}
-
-.desk-fixture-card:hover {
-    -fx-background-color: #2A2A30;
-    -fx-border-color: #4A4A55;
-}
-
-.desk-fixture-card-title {
-    -fx-font-size: 11px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #FAFAFA;
-}
-
-.desk-fixture-card-channels {
-    -fx-font-size: 10px;
-    -fx-text-fill: #A1A1AA;
-    -fx-font-family: monospace;
 }
 
 /* 50/50 Redesign Split & Docks */
@@ -1653,12 +1529,6 @@ PopupRoot {
 .desk-bottom-workspace {
     -fx-background-color: #121212;
     -fx-alignment: CENTER;
-}
-
-.desk-placeholder-label {
-    -fx-font-size: 13px;
-    -fx-font-weight: 500;
-    -fx-text-fill: #52525B;
 }
 
 /* LightDesk Fader Icon Hover Tooltip */

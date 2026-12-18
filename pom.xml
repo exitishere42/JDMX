@@ -81,25 +81,6 @@
             <classifier>linux</classifier>
         </dependency>
 
-        <!-- JavaFX Media for Audio Playback & Show-Timeline Sync (Cross-Platform) -->
-        <dependency>
-            <groupId>org.openjfx</groupId>
-            <artifactId>javafx-media</artifactId>
-            <version>${javafx.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.openjfx</groupId>
-            <artifactId>javafx-media</artifactId>
-            <version>${javafx.version}</version>
-            <classifier>win</classifier>
-        </dependency>
-        <dependency>
-            <groupId>org.openjfx</groupId>
-            <artifactId>javafx-media</artifactId>
-            <version>${javafx.version}</version>
-            <classifier>linux</classifier>
-        </dependency>
-
         <!-- USB DMX Serial Interface (FTDI / Enttec DMX USB Pro) -->
         <dependency>
             <groupId>com.fazecast</groupId>
@@ -107,30 +88,11 @@
             <version>2.11.0</version>
         </dependency>
 
-        <!-- JNA (Java Native Access) for direct hardware access -->
-        <dependency>
-            <groupId>net.java.dev.jna</groupId>
-            <artifactId>jna</artifactId>
-            <version>5.14.0</version>
-        </dependency>
-
         <!-- Standalone USB-to-DMX Hardware Driver Library (jusb2dmx) -->
         <dependency>
             <groupId>de.exit.jusb2dmx</groupId>
             <artifactId>jusb2dmx</artifactId>
             <version>1.0.0</version>
-        </dependency>
-
-        <!-- H2 Database & HikariCP Connection Pooling -->
-        <dependency>
-            <groupId>com.h2database</groupId>
-            <artifactId>h2</artifactId>
-            <version>2.3.232</version>
-        </dependency>
-        <dependency>
-            <groupId>com.zaxxer</groupId>
-            <artifactId>HikariCP</artifactId>
-            <version>6.2.0</version>
         </dependency>
 
         <!-- JSON Serialization (Jackson) -->
@@ -180,12 +142,6 @@
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-core</artifactId>
-            <version>5.14.2</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.mockito</groupId>
-            <artifactId>mockito-junit-jupiter</artifactId>
             <version>5.14.2</version>
             <scope>test</scope>
         </dependency>

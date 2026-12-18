@@ -2,7 +2,6 @@ package de.exit.jdmx.ui.desk;
 
 import de.exit.jdmx.core.i18n.I18n;
 import de.exit.jdmx.core.model.ChannelType;
-import javafx.geometry.Insets;
 import javafx.scene.Cursor;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
@@ -56,7 +55,6 @@ public class CanvasDeskView extends VBox {
     private double barWidth = 19.0;
     private double scrollOffsetChannels = 0.0;
     private int activeDragChannel = -1;
-    private boolean renderPending = false;
 
     private final Tooltip iconTooltip = new Tooltip();
     private int lastHoveredChannel = -1;
