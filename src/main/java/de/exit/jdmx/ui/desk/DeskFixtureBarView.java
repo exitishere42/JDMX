@@ -53,7 +53,7 @@ public class DeskFixtureBarView extends VBox {
     public DeskFixtureBarView() {
         setSpacing(6);
         setPadding(new Insets(8, 14, 8, 14));
-        setStyle("-fx-background-color: #181818; -fx-border-color: #2C2C2C; -fx-border-width: 1 0 0 0;");
+        setStyle("-fx-background-color: #141416; -fx-border-color: #27272A; -fx-border-width: 1 0 0 0;");
         setPrefHeight(140);
         setMinHeight(80);
         setMaxHeight(220);
@@ -61,7 +61,7 @@ public class DeskFixtureBarView extends VBox {
         // Überschrift (Fixture List / Fixture-Liste / Список приборов)
         this.titleLabel = new Label(I18n.get("fixture.list.title"));
         titleLabel.setFont(Font.font("Segoe UI", FontWeight.BOLD, 11));
-        titleLabel.setStyle("-fx-text-fill: #9CA3AF; -fx-font-weight: bold; -fx-font-size: 11px;");
+        titleLabel.setStyle("-fx-text-fill: #71717A; -fx-font-weight: bold; -fx-font-size: 11px;");
 
         // Zeilen-Container
         this.rowsContainer = new VBox(4);
@@ -171,16 +171,16 @@ public class DeskFixtureBarView extends VBox {
         HBox row = new HBox(10);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPadding(new Insets(4, 10, 4, 10));
-        row.setStyle("-fx-background-color: #1E1E1E; -fx-border-color: #2C2C2C; -fx-border-width: 1; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-cursor: hand;");
+        row.setStyle("-fx-background-color: #18181B; -fx-background-radius: 4px; -fx-cursor: hand;");
 
-        row.setOnMouseEntered(e -> row.setStyle("-fx-background-color: #262626; -fx-border-color: #383838; -fx-border-width: 1; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-cursor: hand;"));
-        row.setOnMouseExited(e -> row.setStyle("-fx-background-color: #1E1E1E; -fx-border-color: #2C2C2C; -fx-border-width: 1; -fx-border-radius: 4px; -fx-background-radius: 4px; -fx-cursor: hand;"));
+        row.setOnMouseEntered(e -> row.setStyle("-fx-background-color: #27272A; -fx-background-radius: 4px; -fx-cursor: hand;"));
+        row.setOnMouseExited(e -> row.setStyle("-fx-background-color: #18181B; -fx-background-radius: 4px; -fx-cursor: hand;"));
 
         // Name mit Brand-Präfix
         String displayName = formatDisplayName(inst);
         Label lblName = new Label(displayName);
         lblName.setFont(Font.font("Segoe UI", FontWeight.BOLD, 12));
-        lblName.setTextFill(Color.web("#F3F4F6"));
+        lblName.setTextFill(Color.web("#F4F4F5"));
 
         // Trennlinie 1
         Line sep1 = createSeparator();
@@ -233,7 +233,7 @@ public class DeskFixtureBarView extends VBox {
 
     private Line createSeparator() {
         Line line = new Line(0, 0, 0, 14);
-        line.setStyle("-fx-stroke: #383838; -fx-stroke-width: 1;");
+        line.setStyle("-fx-stroke: #3F3F46; -fx-stroke-width: 1;");
         return line;
     }
 }
