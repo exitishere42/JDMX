@@ -401,6 +401,7 @@ public class MainWindow extends StackPane {
                 autoSave();
             }
         });
+        showTimelineWorkspaceView.getTimelineService().setOnActiveSongBpmChanged(tempoService::setMasterBpm);
         tabViews[3] = showTimelineWorkspaceView;
 
         this.ioWorkspaceView = new IOWorkspaceView(new HardwareDiscoveryService(), this);

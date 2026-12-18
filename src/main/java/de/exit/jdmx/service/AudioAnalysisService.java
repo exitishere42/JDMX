@@ -123,7 +123,7 @@ public class AudioAnalysisService {
 
                 ThreeBandFilter filter = new ThreeBandFilter(sampleRate);
                 float[] bands = new float[3];
-                byte[] buffer = new byte[4096 * channels * 2];
+                byte[] buffer = new byte[1024 * channels * 2];
                 int bytesRead;
                 long totalFramesRead = 0;
 
@@ -173,11 +173,14 @@ public class AudioAnalysisService {
                 for (float v : rawPeaks) {
                     if (v > refMax) refMax = v;
                 }
+                float[] rawLow = toFloatArray(lowPeaks);
                 float[] waveform = resamplePeaks(rawPeaks, DEFAULT_WAVEFORM_POINTS, refMax);
-                float[] lowBand = resamplePeaks(toFloatArray(lowPeaks), DEFAULT_WAVEFORM_POINTS, refMax);
+                float[] lowBand = resamplePeaks(rawLow, DEFAULT_WAVEFORM_POINTS, refMax);
                 float[] midBand = resamplePeaks(toFloatArray(midPeaks), DEFAULT_WAVEFORM_POINTS, refMax);
                 float[] highBand = resamplePeaks(toFloatArray(highPeaks), DEFAULT_WAVEFORM_POINTS, refMax);
-                return new AudioAnalysisResult(durationMs, waveform, (int) sampleRate, lowBand, midBand, highBand);
+                int[] bpmPerSec = detectBpmPerSecond(rawLow, durationMs, refMax);
+                int dominantBpm = detectDominantBpm(bpmPerSec);
+                return new AudioAnalysisResult(durationMs, waveform, (int) sampleRate, lowBand, midBand, highBand, bpmPerSec, dominantBpm);
             }
         }
     }
@@ -277,16 +280,196 @@ public class AudioAnalysisService {
             for (float v : rawPeaks) {
                 if (v > refMax) refMax = v;
             }
+            float[] rawLow = toFloatArray(lowPeaks);
             float[] waveform = resamplePeaks(rawPeaks, DEFAULT_WAVEFORM_POINTS, refMax);
-            float[] lowBand = resamplePeaks(toFloatArray(lowPeaks), DEFAULT_WAVEFORM_POINTS, refMax);
+            float[] lowBand = resamplePeaks(rawLow, DEFAULT_WAVEFORM_POINTS, refMax);
             float[] midBand = resamplePeaks(toFloatArray(midPeaks), DEFAULT_WAVEFORM_POINTS, refMax);
             float[] highBand = resamplePeaks(toFloatArray(highPeaks), DEFAULT_WAVEFORM_POINTS, refMax);
-            return new AudioAnalysisResult(durationMs, waveform, sampleRate, lowBand, midBand, highBand);
+            int[] bpmPerSec = detectBpmPerSecond(rawLow, durationMs, refMax);
+            int dominantBpm = detectDominantBpm(bpmPerSec);
+            return new AudioAnalysisResult(durationMs, waveform, sampleRate, lowBand, midBand, highBand, bpmPerSec, dominantBpm);
         } catch (Exception e) {
             log.warn("Fehler beim MP3-Parsing von '{}': {}", mp3File.getName(), e.getMessage());
             long fallbackDuration = mp3File.length() > 0 ? Math.max(10_000L, (mp3File.length() * 1000L) / 24000L) : 60_000L;
             return new AudioAnalysisResult(fallbackDuration, new float[0], 44100);
         }
+    }
+
+    /**
+     * Berechnet zeitaufgelöst für jede Sekunde des Songs den lokalen BPM-Wert anhand der Bass-Onsets.
+     * Erzählpausen oder stille Passagen liefern {@code 0}.
+     *
+     * @param rawLowPeaks rohe Bass-Peaks (&lt; 250 Hz)
+     * @param durationMs  Gesamtdauer des Songs in Millisekunden
+     * @param refMax      globaler Maximalwert zur Stille-Erkennung
+     * @return Array mit einem BPM-Wert pro Sekunde ({@code 0} bei Stille/Unklarheit)
+     */
+    static int[] detectBpmPerSecond(float[] rawLowPeaks, long durationMs, float refMax) {
+        if (rawLowPeaks == null || rawLowPeaks.length < 16 || durationMs < 2000L || refMax <= 1e-6f) {
+            return new int[0];
+        }
+        int totalSeconds = Math.max(1, (int) Math.ceil(durationMs / 1000.0));
+        double pointsPerSec = rawLowPeaks.length / (durationMs / 1000.0);
+        if (pointsPerSec < 8.0) {
+            return new int[totalSeconds];
+        }
+
+        // Positive Bass-Onsets berechnen und leicht glätten (toleriert Chunk-Quantisierung bei kurzen Kicks)
+        float[] rawOnsets = new float[rawLowPeaks.length];
+        for (int i = 1; i < rawLowPeaks.length; i++) {
+            float diff = rawLowPeaks[i] - rawLowPeaks[i - 1];
+            rawOnsets[i] = diff > 0.0f ? diff : 0.0f;
+        }
+        float[] onsets = new float[rawLowPeaks.length];
+        for (int i = 1; i < rawLowPeaks.length - 1; i++) {
+            onsets[i] = 0.25f * rawOnsets[i - 1] + 0.5f * rawOnsets[i] + 0.25f * rawOnsets[i + 1];
+        }
+
+        int[] result = new int[totalSeconds];
+        float silenceThreshold = refMax * 0.08f;
+        int maxLagCeil = (int) Math.ceil((60.0 / 65.0) * pointsPerSec) + 1;
+
+        for (int sec = 0; sec < totalSeconds; sec++) {
+            int localStart = Math.max(0, (int) Math.floor((sec - 0.5) * pointsPerSec));
+            int localEnd = Math.min(rawLowPeaks.length, (int) Math.ceil((sec + 1.5) * pointsPerSec));
+            float localPeak = 0.0f;
+            for (int i = localStart; i < localEnd; i++) {
+                if (rawLowPeaks[i] > localPeak) {
+                    localPeak = rawLowPeaks[i];
+                }
+            }
+            if (localPeak < silenceThreshold) {
+                result[sec] = 0;
+                continue;
+            }
+
+            // 5-Sekunden-Analysefenster um die aktuelle Sekunde
+            int winStart = Math.max(0, (int) Math.floor((sec - 2.5) * pointsPerSec));
+            int winEnd = Math.min(onsets.length, (int) Math.ceil((sec + 2.5) * pointsPerSec));
+            if (winEnd - winStart < (int) (pointsPerSec * 2.0)) {
+                result[sec] = 0;
+                continue;
+            }
+
+            // 1. Schnelle & exakte Peak-Abstands-Analyse (Inter-Onset-Intervall)
+            int ioiBpm = estimateBpmFromOnsetPeaks(onsets, winStart, winEnd, pointsPerSec);
+            if (ioiBpm > 0) {
+                result[sec] = ioiBpm;
+                continue;
+            }
+
+            int loopEnd = winEnd - maxLagCeil;
+            if (loopEnd - winStart < (int) (pointsPerSec * 1.5)) {
+                result[sec] = 0;
+                continue;
+            }
+
+            int bestBpm = 0;
+            double bestWeightedScore = 0.0;
+            double scoreSum = 0.0;
+            int testedCount = 0;
+
+            for (int bpm = 65; bpm <= 180; bpm++) {
+                double lag = (60.0 / bpm) * pointsPerSec;
+                int lagFloor = (int) Math.floor(lag);
+                double frac = lag - lagFloor;
+                if (lagFloor < 1) {
+                    continue;
+                }
+
+                double corr = 0.0;
+                for (int i = winStart; i < loopEnd; i++) {
+                    double v2 = onsets[i + lagFloor] * (1.0 - frac) + onsets[i + lagFloor + 1] * frac;
+                    corr += onsets[i] * v2;
+                }
+                scoreSum += corr;
+                testedCount++;
+
+                // Leichte musikalische Präferenz für 95..160 BPM gegen Halb/Doppel-Oktavsprünge
+                double weight = (bpm >= 95 && bpm <= 160) ? 1.15 : 1.0;
+                double weighted = corr * weight;
+                if (weighted > bestWeightedScore) {
+                    bestWeightedScore = weighted;
+                    bestBpm = bpm;
+                }
+            }
+
+            double avgScore = testedCount > 0 ? (scoreSum / testedCount) : 0.0;
+            if (bestBpm > 0 && bestWeightedScore > avgScore * 1.35) {
+                result[sec] = bestBpm;
+            } else {
+                result[sec] = 0;
+            }
+        }
+        return result;
+    }
+
+    private static int estimateBpmFromOnsetPeaks(float[] onsets, int winStart, int winEnd, double pointsPerSec) {
+        float maxOnset = 0.0f;
+        for (int i = winStart; i < winEnd; i++) {
+            if (onsets[i] > maxOnset) {
+                maxOnset = onsets[i];
+            }
+        }
+        if (maxOnset <= 1e-6f) {
+            return 0;
+        }
+        float threshold = maxOnset * 0.45f;
+        int minSpacing = Math.max(2, (int) Math.round(pointsPerSec * 0.28)); // max ~214 BPM
+
+        List<Integer> peakIndices = new ArrayList<>();
+        int lastPeak = -minSpacing;
+        for (int i = winStart + 1; i < winEnd - 1; i++) {
+            if (onsets[i] >= threshold && onsets[i] >= onsets[i - 1] && onsets[i] >= onsets[i + 1]) {
+                if (i - lastPeak >= minSpacing) {
+                    peakIndices.add(i);
+                    lastPeak = i;
+                } else if (!peakIndices.isEmpty() && onsets[i] > onsets[peakIndices.get(peakIndices.size() - 1)]) {
+                    peakIndices.set(peakIndices.size() - 1, i);
+                    lastPeak = i;
+                }
+            }
+        }
+        if (peakIndices.size() < 4) {
+            return 0;
+        }
+        List<Integer> bpms = new ArrayList<>();
+        for (int i = 1; i < peakIndices.size(); i++) {
+            double deltaSec = (peakIndices.get(i) - peakIndices.get(i - 1)) / pointsPerSec;
+            if (deltaSec >= 0.30 && deltaSec <= 1.00) {
+                bpms.add((int) Math.round(60.0 / deltaSec));
+            }
+        }
+        if (bpms.size() < 3) {
+            return 0;
+        }
+        bpms.sort(Integer::compareTo);
+        return bpms.get(bpms.size() / 2);
+    }
+
+    /**
+     * Ermittelt den häufigsten BPM-Wert aus einer zeitaufgelösten BPM-Kurve.
+     *
+     * @param bpmPerSecond Array der Sekunden-BPMs
+     * @return Dominanter BPM-Wert oder {@code 0}
+     */
+    static int detectDominantBpm(int[] bpmPerSecond) {
+        if (bpmPerSecond == null || bpmPerSecond.length == 0) {
+            return 0;
+        }
+        int[] histogram = new int[301];
+        int bestBpm = 0;
+        int bestCount = 0;
+        for (int bpm : bpmPerSecond) {
+            if (bpm >= 30 && bpm <= 300) {
+                histogram[bpm]++;
+                if (histogram[bpm] > bestCount) {
+                    bestCount = histogram[bpm];
+                    bestBpm = bpm;
+                }
+            }
+        }
+        return bestBpm;
     }
 
     /**

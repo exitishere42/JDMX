@@ -78,6 +78,9 @@ public class TimelineTrack {
     /** Benutzerdefinierte Farbe des Clips als Hex-Code (z. B. "#38BDF8"), oder {@code null} für Standard. */
     private String colorHex;
 
+    /** Zeitaufgelöste BPM-Werte pro Sekunde des zugewiesenen Songs ({@code 0} bei Pause/Stille). */
+    private int[] bpmPerSecond = new int[0];
+
     /**
      * Erstellt einen neuen ungemuteten Timeline-Track mit Standardhöhe.
      *
@@ -465,6 +468,45 @@ public class TimelineTrack {
      */
     public void setColorHex(String colorHex) {
         this.colorHex = colorHex;
+    }
+
+    /**
+     * Liefert die zeitaufgelöste BPM-Kurve (1 Wert pro Sekunde des Songs).
+     *
+     * @return Array der BPM-Werte
+     */
+    public int[] getBpmPerSecond() {
+        return bpmPerSecond;
+    }
+
+    /**
+     * Setzt die zeitaufgelöste BPM-Kurve für diesen Song-Track.
+     *
+     * @param bpmPerSecond Array mit einem BPM-Wert pro Sekunde ({@code 0} bei Pause/Stille)
+     */
+    public void setBpmPerSecond(int[] bpmPerSecond) {
+        this.bpmPerSecond = bpmPerSecond != null ? bpmPerSecond : new int[0];
+    }
+
+    /**
+     * Ermittelt den erkannten BPM-Wert des Songs an der angegebenen globalen Timeline-Position.
+     *
+     * @param timelinePosMs aktuelle Abspielposition auf der Timeline in Millisekunden
+     * @return erkannter BPM-Wert an dieser Stelle oder {@code 0} bei Pause/außerhalb
+     */
+    public int getBpmAtPositionMs(long timelinePosMs) {
+        if (!hasSong() || bpmPerSecond.length == 0) {
+            return 0;
+        }
+        long clipOffsetMs = timelinePosMs - startTimeMs;
+        if (clipOffsetMs < 0L || (durationMs > 0L && clipOffsetMs >= durationMs)) {
+            return 0;
+        }
+        int sec = (int) (clipOffsetMs / 1000L);
+        if (sec >= 0 && sec < bpmPerSecond.length) {
+            return bpmPerSecond[sec];
+        }
+        return 0;
     }
 
     @Override

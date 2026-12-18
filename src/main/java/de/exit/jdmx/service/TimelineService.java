@@ -12,6 +12,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.IntConsumer;
 
 /**
  * Service für die Geschäftslogik der Show-Timeline (100% Core/Service-Schicht).
@@ -71,6 +72,12 @@ public class TimelineService {
 
     /** Audio-Wiedergabeservice für echte Soundausgabe (MP3 / WAV). */
     private final AudioPlaybackService audioPlaybackService;
+
+    /** Callback für automatische BPM-Übernahme bei Song-Start / Liedwechsel im Medley. */
+    private volatile IntConsumer onActiveSongBpmChanged;
+
+    /** Zuletzt gemeldeter Song-BPM-Wert zur Vermeidung redundanter Updates. */
+    private volatile int lastReportedSongBpm = 0;
 
     /** Optionaler Szenen-Service zur Ausführung von Lichtszenen auf der Timeline. */
     private volatile SceneService sceneService;
@@ -861,6 +868,9 @@ public class TimelineService {
         resetClockAnchor(safeMs, System.nanoTime());
         audioPlaybackService.setPosition(safeMs);
         evaluateScenePlayback(safeMs);
+        if (playing.get()) {
+            evaluateSongBpmPlayback(safeMs);
+        }
         notifyChange();
     }
 
@@ -872,6 +882,7 @@ public class TimelineService {
             resetClockAnchor(currentPositionMs.get(), System.nanoTime());
             audioPlaybackService.playTimeline(tracks, currentPositionMs.get());
             evaluateScenePlayback(currentPositionMs.get());
+            evaluateSongBpmPlayback(currentPositionMs.get());
             startPlaybackTimer();
             notifyChange();
         }
@@ -929,6 +940,9 @@ public class TimelineService {
         if (analysis.has3BandWaveform()) {
             track.set3BandWaveformData(analysis.lowBand(), analysis.midBand(), analysis.highBand());
         }
+        if (analysis.bpmPerSecond() != null && analysis.bpmPerSecond().length > 0) {
+            track.setBpmPerSecond(analysis.bpmPerSecond());
+        }
     }
 
     // =========================================================================
@@ -981,7 +995,8 @@ public class TimelineService {
                     t.getSongFile() != null ? t.getSongFile().getAbsolutePath() : null,
                     t.getSceneId(),
                     t.getSceneName(),
-                    t.getColorHex()
+                    t.getColorHex(),
+                    t.getBpmPerSecond() != null && t.getBpmPerSecond().length > 0 ? t.getBpmPerSecond() : null
             ));
         }
 
@@ -1055,6 +1070,9 @@ public class TimelineService {
                 TimelineTrack track = new TimelineTrack(id, name, tDto.muted(), height);
                 track.setSolo(tDto.solo());
                 track.setStartTimeMs(Math.max(0L, tDto.startTimeMs()));
+                if (tDto.bpmPerSecond() != null && tDto.bpmPerSecond().length > 0) {
+                    track.setBpmPerSecond(tDto.bpmPerSecond());
+                }
                 if (tDto.durationMs() > 0) {
                     track.setDurationMs(tDto.durationMs());
                 }
@@ -1118,6 +1136,7 @@ public class TimelineService {
         audioPlaybackService.stop();
         currentPositionMs.set(0L);
         resetClockAnchor(0L, System.nanoTime());
+        lastReportedSongBpm = 0;
         deactivateAllActiveScenes();
         notifyChange();
     }
@@ -1129,6 +1148,40 @@ public class TimelineService {
      */
     public AudioPlaybackService getAudioPlaybackService() {
         return audioPlaybackService;
+    }
+
+    /**
+     * Registriert einen Callback, der bei Song-Start oder Tempo-Wechsel im Medley den erkannten BPM-Wert erhält.
+     *
+     * @param handler Callback für erkannte Song-BPMs ({@code 30..300})
+     */
+    public void setOnActiveSongBpmChanged(IntConsumer handler) {
+        this.onActiveSongBpmChanged = handler;
+    }
+
+    /**
+     * Prüft zur aktuellen Timeline-Position die erkannte BPM des aktiven, hörbaren Song-Tracks
+     * und benachrichtigt bei echtem Liedwechsel (Erzählpausen mit {@code 0 BPM} behalten das Tempo).
+     *
+     * @param positionMs aktuelle Position in Millisekunden
+     */
+    public void evaluateSongBpmPlayback(long positionMs) {
+        IntConsumer handler = onActiveSongBpmChanged;
+        if (handler == null) {
+            return;
+        }
+        for (TimelineTrack track : tracks) {
+            if (track.hasSong() && isTrackAudible(track.getId())) {
+                int bpm = track.getBpmAtPositionMs(positionMs);
+                if (bpm >= 30 && bpm <= 300) {
+                    if (lastReportedSongBpm == 0 || Math.abs(bpm - lastReportedSongBpm) >= 2) {
+                        lastReportedSongBpm = bpm;
+                        handler.accept(bpm);
+                    }
+                    return;
+                }
+            }
+        }
     }
 
     /**
@@ -1205,6 +1258,7 @@ public class TimelineService {
         currentPositionMs.set(newPos);
         audioPlaybackService.onTimelineTick(newPos);
         evaluateScenePlayback(newPos);
+        evaluateSongBpmPlayback(newPos);
 
         long maxDuration = getMaxTimelineDurationMs();
         if (maxDuration > 0 && newPos >= maxDuration) {

@@ -20,6 +20,8 @@ import java.util.Objects;
  * @param lowBand       Bass-Frequenzen (< 250 Hz, darf nicht {@code null} sein)
  * @param midBand       Mitten-Frequenzen (250 Hz - 3000 Hz, darf nicht {@code null} sein)
  * @param highBand      Höhen-Frequenzen (> 3000 Hz, darf nicht {@code null} sein)
+ * @param bpmPerSecond  Zeitaufgelöste BPM-Werte pro Sekunde des Songs ({@code 0} bei Pause/Stille)
+ * @param detectedBpm   Dominanter BPM-Wert über den gesamten Song ({@code 0} wenn unbestimmt)
  */
 public record AudioAnalysisResult(
         long durationMs,
@@ -27,7 +29,9 @@ public record AudioAnalysisResult(
         int sampleRate,
         float[] lowBand,
         float[] midBand,
-        float[] highBand
+        float[] highBand,
+        int[] bpmPerSecond,
+        int detectedBpm
 ) {
 
     /**
@@ -38,8 +42,17 @@ public record AudioAnalysisResult(
         lowBand = lowBand != null ? lowBand : new float[0];
         midBand = midBand != null ? midBand : new float[0];
         highBand = highBand != null ? highBand : new float[0];
+        bpmPerSecond = bpmPerSecond != null ? bpmPerSecond : new int[0];
+        detectedBpm = Math.max(0, detectedBpm);
         durationMs = Math.max(0L, durationMs);
         sampleRate = Math.max(1, sampleRate);
+    }
+
+    /**
+     * Abwärtskompatibler Konstruktor ohne BPM-Segmentdaten.
+     */
+    public AudioAnalysisResult(long durationMs, float[] waveformPeaks, int sampleRate, float[] lowBand, float[] midBand, float[] highBand) {
+        this(durationMs, waveformPeaks, sampleRate, lowBand, midBand, highBand, new int[0], 0);
     }
 
     /**
@@ -59,7 +72,7 @@ public record AudioAnalysisResult(
      * @return leeres {@link AudioAnalysisResult}
      */
     public static AudioAnalysisResult empty() {
-        return new AudioAnalysisResult(0L, new float[0], 44100, new float[0], new float[0], new float[0]);
+        return new AudioAnalysisResult(0L, new float[0], 44100, new float[0], new float[0], new float[0], new int[0], 0);
     }
 
     /**

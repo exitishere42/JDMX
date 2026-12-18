@@ -298,4 +298,34 @@ class TimelineServiceTest {
         // Datei in importierten Songs (Explorer) bleibt 100% erhalten!
         assertThat(service.getImportedSongs()).contains(dummySong);
     }
+
+    @Test
+    @DisplayName("Sollte Master-BPM bei Liedwechsel im Medley anpassen und in Erzählpausen beibehalten")
+    void shouldUpdateMasterBpmOnMedleyPlaybackAndKeepDuringPause() {
+        TimelineService service = new TimelineService();
+        TimelineTrack track1 = service.getTracks().get(0);
+        track1.setSongName("showtanz_medley.mp3");
+        track1.setDurationMs(8000L);
+        track1.setStartTimeMs(0L);
+        track1.setBpmPerSecond(new int[]{124, 124, 124, 0, 0, 140, 140, 140});
+
+        java.util.List<Integer> reportedBpms = new java.util.ArrayList<>();
+        service.setOnActiveSongBpmChanged(reportedBpms::add);
+
+        // Lied 1 (124 BPM)
+        service.evaluateSongBpmPlayback(500L);
+        assertThat(reportedBpms).containsExactly(124);
+
+        // Weiter in Lied 1 -> kein erneutes Feuern
+        service.evaluateSongBpmPlayback(1500L);
+        assertThat(reportedBpms).containsExactly(124);
+
+        // Erzählmoment (0 BPM) -> Tempo bleibt bei 124, nichts wird überschrieben
+        service.evaluateSongBpmPlayback(3500L);
+        assertThat(reportedBpms).containsExactly(124);
+
+        // Lied 2 setzt ein (140 BPM) -> sofortige Umschaltung auf 140
+        service.evaluateSongBpmPlayback(5500L);
+        assertThat(reportedBpms).containsExactly(124, 140);
+    }
 }

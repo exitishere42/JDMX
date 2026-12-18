@@ -192,4 +192,55 @@ class AudioAnalysisServiceTest {
             AudioSystem.write(ais, AudioFileFormat.Type.WAVE, file);
         }
     }
+
+    @Test
+    @DisplayName("Sollte Medley-BPM-Segmente (120 BPM -> Stille -> 150 BPM) zeitaufgelöst erkennen")
+    void shouldDetectMedleyBpmSegmentsWithPauseBetweenSongs(@TempDir Path tempDir) throws IOException {
+        File medleyFile = tempDir.resolve("medley_120_pause_150.wav").toFile();
+        int sampleRate = 44100;
+        int totalSec = 18;
+        AudioFormat format = new AudioFormat(sampleRate, 16, 1, true, false);
+        int totalSamples = sampleRate * totalSec;
+        byte[] pcmData = new byte[totalSamples * 2];
+
+        // 0..6s: 120 BPM (500 ms Intervall), 6..10s: Stille, 10..18s: 150 BPM (400 ms Intervall)
+        addKickPulses(pcmData, sampleRate, 0.0, 6.0, 120.0);
+        addKickPulses(pcmData, sampleRate, 10.0, 18.0, 150.0);
+
+        try (ByteArrayInputStream bais = new ByteArrayInputStream(pcmData);
+             AudioInputStream ais = new AudioInputStream(bais, format, totalSamples)) {
+            AudioSystem.write(ais, AudioFileFormat.Type.WAVE, medleyFile);
+        }
+
+        AudioAnalysisResult result = service.analyze(medleyFile);
+        int[] bpmPerSec = result.bpmPerSecond();
+
+        assertThat(bpmPerSec).hasSizeGreaterThanOrEqualTo(18);
+        // Sekunde 2..4 klar im 120-BPM-Lied
+        assertThat(bpmPerSec[2]).isBetween(117, 123);
+        assertThat(bpmPerSec[3]).isBetween(117, 123);
+        // Sekunde 7..8 Erzählpause / Stille -> 0
+        assertThat(bpmPerSec[7]).isZero();
+        assertThat(bpmPerSec[8]).isZero();
+        // Sekunde 13..16 klar im 150-BPM-Lied
+        assertThat(bpmPerSec[13]).isBetween(146, 154);
+        assertThat(bpmPerSec[14]).isBetween(146, 154);
+    }
+
+    private void addKickPulses(byte[] pcmData, int sampleRate, double startSec, double endSec, double bpm) {
+        double intervalSec = 60.0 / bpm;
+        double kickDurationSec = 0.06;
+        for (double t = startSec; t < endSec; t += intervalSec) {
+            int startSample = (int) (t * sampleRate);
+            int kickSamples = (int) (kickDurationSec * sampleRate);
+            for (int k = 0; k < kickSamples && (startSample + k) < (pcmData.length / 2); k++) {
+                double env = 1.0 - ((double) k / kickSamples);
+                double angle = 2.0 * Math.PI * k * 80.0 / sampleRate;
+                short sample = (short) (Math.sin(angle) * 30000.0 * env);
+                int idx = (startSample + k) * 2;
+                pcmData[idx] = (byte) (sample & 0xFF);
+                pcmData[idx + 1] = (byte) ((sample >> 8) & 0xFF);
+            }
+        }
+    }
 }

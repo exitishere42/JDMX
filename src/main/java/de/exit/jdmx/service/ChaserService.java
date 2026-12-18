@@ -89,6 +89,7 @@ public class ChaserService implements AutoCloseable {
      */
     public ChaserDefinition createChaser(String id, String name, double bpm) {
         ChaserDefinition chaser = new ChaserDefinition(id, name, bpm, ChaserDirection.FORWARD);
+        chaser.setSyncToMasterTempo(true);
         registerChaser(chaser);
         return chaser;
     }
