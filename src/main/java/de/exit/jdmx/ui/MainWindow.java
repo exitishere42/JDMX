@@ -27,6 +27,7 @@ import de.exit.jdmx.service.ShortcutAction;
 import de.exit.jdmx.service.FixtureLibraryService;
 import de.exit.jdmx.service.HardwareDiscoveryService;
 import de.exit.jdmx.service.ShortcutService;
+import de.exit.jdmx.service.DisplayScaleDetector;
 import de.exit.jdmx.service.TempoService;
 import de.exit.jdmx.service.TimelineService;
 import de.exit.jdmx.core.model.MatrixButtonDefinition;
@@ -1340,8 +1341,16 @@ public class MainWindow extends StackPane {
         if (settingsService != null && Double.compare(settingsService.getUiScale(), s) != 0) {
             settingsService.setUiScale(s);
         }
-        scaleTransform.setX(s);
-        scaleTransform.setY(s);
+        double fxOutputScale = 1.0;
+        try {
+            fxOutputScale = javafx.stage.Screen.getPrimary().getOutputScaleX();
+        } catch (Throwable ignored) {
+            // Headless / Test-Fallback
+        }
+        double effectiveScale = DisplayScaleDetector.computeEffectiveUiScale(
+                s, DisplayScaleDetector.detectOsScale(), fxOutputScale);
+        scaleTransform.setX(effectiveScale);
+        scaleTransform.setY(effectiveScale);
         requestLayout();
     }
 

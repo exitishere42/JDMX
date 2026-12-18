@@ -1,6 +1,7 @@
 package de.exit.jdmx;
 
 import de.exit.jdmx.core.log.AppLogger;
+import de.exit.jdmx.service.DisplayScaleDetector;
 import javafx.application.Application;
 
 /**
@@ -23,6 +24,7 @@ public final class Main {
      */
     public static void main(String[] args) {
         AppLogger.init();
+        DisplayScaleDetector.applyNativeHiDpiDefaults();
         Application.launch(JdmxApplication.class, args);
     }
 }

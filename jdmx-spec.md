@@ -183,7 +183,7 @@ Horizontales `SplitPane` (Standard 78% links / 22% rechts, synchronisiert mit St
    - Bei vorhandenen Fine-Kanälen skaliert `DmxService.setPosition` auf `0..65535` (Coarse + Fine Byte).
    - Bei `Fade` (`SceneService`) wird über `25 ms`-Intervalle linear interpoliert (`<= 25 ms` = sofortiger Snap).
 3. **UI-Skalierung & Mehrsprachigkeit:**
-   - Virtuelle Viewport-Skalierung (`MainWindow` mit JavaFX `Scale`, Bereich `0.5–2.5`) inkl. proportional skalierter Popups.
+   - Virtuelle Viewport-Skalierung (`MainWindow` mit JavaFX `Scale`, Bereich `0.5–2.5`) inkl. proportional skalierter Popups sowie automatischer OS-HiDPI-Erkennung unter Windows und Linux (`DisplayScaleDetector` vor JavaFX-Start + Laufzeit-Fallback ohne Doppel-Skalierung).
    - 5 Sprachen (`de`, `en`, `ru`, `bd`, `swg`) mit Live-Umschaltung via `I18n`.
 
 ---
