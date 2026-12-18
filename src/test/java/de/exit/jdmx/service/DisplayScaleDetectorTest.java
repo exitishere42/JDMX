@@ -83,4 +83,20 @@ class DisplayScaleDetectorTest {
         // Manuelle Benutzer-Einstellung (z. B. 1.25) bleibt immer direkt erhalten
         assertThat(DisplayScaleDetector.computeEffectiveUiScale(1.25, 1.5, 1.0)).isCloseTo(1.25, within(0.01));
     }
+
+    @Test
+    @DisplayName("Sollte auf GNOME Wayland Fractional Scaling (125%/150%) glass.gtk.uiScale=2.0 wählen")
+    void shouldSelectInteger2xGtkScaleOnWaylandFractionalScaling() {
+        // Debian GNOME Wayland 125% ohne xwayland-native-scaling -> Mutter skaliert 2x-XWayland auf 1.25 herunter
+        assertThat(DisplayScaleDetector.resolveLinuxGtkUiScale(1.25, true, false)).isEqualTo("2.0");
+        assertThat(DisplayScaleDetector.resolveLinuxGtkUiScale(1.50, true, false)).isEqualTo("2.0");
+
+        // Bei 100% kein Override nötig
+        assertThat(DisplayScaleDetector.resolveLinuxGtkUiScale(1.0, true, false)).isNull();
+
+        // Auf X11 oder mit xwayland-native-scaling kein krummer glass.gtk.uiScale (MainWindow übernimmt 1.25x)
+        assertThat(DisplayScaleDetector.resolveLinuxGtkUiScale(1.25, false, false)).isNull();
+        assertThat(DisplayScaleDetector.resolveLinuxGtkUiScale(1.25, true, true)).isNull();
+        assertThat(DisplayScaleDetector.resolveLinuxGtkUiScale(2.0, false, false)).isEqualTo("2.0");
+    }
 }

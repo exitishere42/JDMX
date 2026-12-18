@@ -45,8 +45,13 @@ public final class DisplayScaleDetector {
     }
 
     /**
-     * Setzt vor dem Start von JavaFX unter Linux {@code glass.gtk.uiScale}, sofern die ermittelte
-     * OS-Skalierung größer als {@code 1.0} ist und die System-Property noch nicht explizit gesetzt wurde.
+     * Setzt vor dem Start von JavaFX unter Linux {@code glass.gtk.uiScale}, sofern nötig.
+     * <p>
+     * Auf Wayland-Systemen mit Fractional Scaling (z. B. Debian GNOME 125 % / 150 % ohne
+     * {@code xwayland-native-scaling}) rendert Mutter XWayland-Fenster mit {@code 2x} und
+     * skaliert sie herunter. Setzt man dort {@code glass.gtk.uiScale=2.0}, wird JDMX exakt
+     * in der gewählten Systemgröße (125 % / 150 %) dargestellt statt winzig klein zu schrumpfen.
+     * </p>
      */
     public static void applyNativeHiDpiDefaults() {
         String osName = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
@@ -57,11 +62,48 @@ public final class DisplayScaleDetector {
             return;
         }
         double detected = detectOsScale();
-        if (detected > 1.01) {
-            String formatted = String.format(Locale.US, "%.2f", detected);
-            System.setProperty("glass.gtk.uiScale", formatted);
-            AppLogger.info("[UI-SCALE] Linux OS-Skalierung erkannt: %sx -> glass.gtk.uiScale=%s", formatted, formatted);
+        boolean wayland = isWaylandSession();
+        boolean nativeXwaylandScaling = wayland && hasGnomeXwaylandNativeScaling();
+        String gtkScale = resolveLinuxGtkUiScale(detected, wayland, nativeXwaylandScaling);
+        if (gtkScale != null) {
+            System.setProperty("glass.gtk.uiScale", gtkScale);
+            AppLogger.info("[UI-SCALE] Linux OS-Skalierung=%sx (Wayland=%s, nativeXwayland=%s) -> glass.gtk.uiScale=%s",
+                    String.format(Locale.US, "%.2f", detected), wayland, nativeXwaylandScaling, gtkScale);
         }
+    }
+
+    /**
+     * Bestimmt den optimalen Wert für {@code glass.gtk.uiScale} unter Linux oder {@code null},
+     * falls die Skalierung besser über den Virtual Viewport von {@code MainWindow} erfolgt.
+     *
+     * @param osScale                 Erkannte OS-Skalierung (z. B. 1.25, 1.5, 2.0)
+     * @param isWayland               {@code true} bei aktiver Wayland-Session
+     * @param hasXwaylandNativeScale  {@code true}, wenn Mutter {@code xwayland-native-scaling} nutzt
+     * @return Wert für {@code glass.gtk.uiScale} oder {@code null}
+     */
+    static String resolveLinuxGtkUiScale(double osScale, boolean isWayland, boolean hasXwaylandNativeScale) {
+        if (osScale <= 1.01) {
+            return null;
+        }
+        if (osScale >= 1.95) {
+            return String.format(Locale.US, "%.1f", (double) Math.round(osScale));
+        }
+        if (isWayland && !hasXwaylandNativeScale) {
+            return "2.0";
+        }
+        return null;
+    }
+
+    private static boolean isWaylandSession() {
+        String waylandDisplay = System.getenv("WAYLAND_DISPLAY");
+        String sessionType = System.getenv("XDG_SESSION_TYPE");
+        return (waylandDisplay != null && !waylandDisplay.isBlank())
+                || "wayland".equalsIgnoreCase(sessionType);
+    }
+
+    private static boolean hasGnomeXwaylandNativeScaling() {
+        String features = runQuickCommand("gsettings", "get", "org.gnome.mutter", "experimental-features");
+        return features != null && features.contains("xwayland-native-scaling");
     }
 
     /**
