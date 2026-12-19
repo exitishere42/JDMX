@@ -175,4 +175,27 @@ class MidiInputServiceTest {
                         && sm.getData1() == 10
                         && sm.getData2() == 127), Mockito.eq(-1L));
     }
+
+    @Test
+    @DisplayName("Kontinuierlicher Fader/Encoder skaliert MIDI CC 0..127 live auf 0..255 ohne pressButton/releaseButton auszulösen")
+    void testContinuousControlScales0To127LiveWithoutButtonPress() {
+        java.util.concurrent.atomic.AtomicInteger receivedVal = new java.util.concurrent.atomic.AtomicInteger(-1);
+        midiInputService.setOnControlValueChanged((slot, val) -> receivedVal.set(val));
+        midiInputService.setContinuousControlSlot(5, true);
+
+        midiInputService.startLearn(5, b -> {});
+        midiInputService.processShortMessage(ShortMessage.CONTROL_CHANGE, 0, 10, 127);
+
+        midiInputService.processShortMessage(ShortMessage.CONTROL_CHANGE, 0, 10, 0);
+        assertThat(receivedVal.get()).isEqualTo(0);
+
+        midiInputService.processShortMessage(ShortMessage.CONTROL_CHANGE, 0, 10, 64);
+        assertThat(receivedVal.get()).isEqualTo(129);
+
+        midiInputService.processShortMessage(ShortMessage.CONTROL_CHANGE, 0, 10, 127);
+        assertThat(receivedVal.get()).isEqualTo(255);
+
+        Mockito.verify(matrixService, Mockito.never()).pressButton(Mockito.anyInt());
+        Mockito.verify(matrixService, Mockito.never()).releaseButton(Mockito.anyInt());
+    }
 }

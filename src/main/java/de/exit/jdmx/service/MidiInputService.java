@@ -173,6 +173,23 @@ public class MidiInputService {
         return learningButtonIndex != null;
     }
 
+    /** Menge der Matrix-Slots, die kontinuierliche Fader/Encoder sind (keine digitale Button-Hold-Auslösung bei CC). */
+    private final Set<Integer> continuousControlSlots = ConcurrentHashMap.newKeySet();
+
+    /**
+     * Markiert einen Matrix-Slot als kontinuierliches Control (Fader oder Encoder) oder als normalen Button.
+     *
+     * @param slotIndex  der Matrix-Slot-Index
+     * @param continuous {@code true} für Fader/Encoder, {@code false} für normale Buttons
+     */
+    public void setContinuousControlSlot(int slotIndex, boolean continuous) {
+        if (continuous) {
+            continuousControlSlots.add(slotIndex);
+        } else {
+            continuousControlSlots.remove(slotIndex);
+        }
+    }
+
     /**
      * Registriert einen Callback für kontinuierliche MIDI-CC-Werte ({@code 0..255}) auf Fadern/Encodern.
      *
@@ -396,6 +413,9 @@ public class MidiInputService {
                     int scaled = (int) Math.round((effectiveData2 / 127.0) * 255.0);
                     cb.accept(mappedButton, Math.max(0, Math.min(255, scaled)));
                 }
+            }
+            if (isCc && continuousControlSlots.contains(mappedButton)) {
+                return;
             }
             if (isNoteOn || (isCc && effectiveData2 >= 64)) {
                 matrixService.pressButton(mappedButton);

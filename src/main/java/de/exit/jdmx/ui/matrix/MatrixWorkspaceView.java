@@ -458,6 +458,9 @@ public class MatrixWorkspaceView extends SplitPane {
         MatrixFaderCanvas faderCanvas = new MatrixFaderCanvas(BUTTON_SIZE - 12, faderHeight - 28);
         VBox.setVgrow(faderCanvas, Priority.ALWAYS);
         faderControls.put(slotIndex, faderCanvas);
+        if (midiInputService != null) {
+            midiInputService.setContinuousControlSlot(slotIndex, true);
+        }
 
         Label lblValue = new Label("0");
         lblValue.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 11px; -fx-font-weight: bold;");
@@ -513,6 +516,9 @@ public class MatrixWorkspaceView extends SplitPane {
         hardwareEncoder.setMaxSize(68, 68);
         hardwareEncoder.setAccentColor(Color.web("#38BDF8"));
         encoderControls.put(slotIndex, hardwareEncoder);
+        if (midiInputService != null) {
+            midiInputService.setContinuousControlSlot(slotIndex, true);
+        }
 
         Label lblValue = new Label("0");
         lblValue.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 10px; -fx-font-weight: bold;");
@@ -597,6 +603,10 @@ public class MatrixWorkspaceView extends SplitPane {
         String anchorKey = key(topRow, col);
         faderAnchors.remove(anchorKey);
         faderLabels.remove(anchorKey);
+        if (midiInputService != null) {
+            int slotIndex = (topRow + 1) * getCols() + col;
+            midiInputService.setContinuousControlSlot(slotIndex, false);
+        }
         rebuildGridCells();
     }
 
