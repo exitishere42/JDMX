@@ -200,6 +200,38 @@ public class MatrixWorkspaceView extends SplitPane {
                         enc.setValue(val);
                     }
                 }));
+
+        // Wenn eine Szene (z. B. durch die Show-Timeline) aktiviert wird, zugehörige Matrix-Fader/Encoder hochziehen
+        if (sceneService != null) {
+            sceneService.addSceneAppliedListener(sceneId ->
+                    javafx.application.Platform.runLater(() -> syncControlsForAppliedScene(sceneId)));
+        }
+    }
+
+    /**
+     * Zieht alle Matrix-Fader und -Encoder, denen die angegebene Szene zugewiesen ist, auf 255 hoch.
+     *
+     * @param sceneId die ID der aktivierten Szene
+     */
+    public void syncControlsForAppliedScene(String sceneId) {
+        if (sceneId == null) {
+            return;
+        }
+        for (MatrixButtonDefinition def : matrixService.getGrid().getButtons().values()) {
+            if (def.targetType() == MatrixTargetType.SCENE && sceneId.equals(def.targetId())) {
+                MatrixFaderCanvas fc = faderControls.get(def.index());
+                if (fc != null) {
+                    fc.getProperties().put("fromTimeline", Boolean.TRUE);
+                    fc.setValue(255);
+                    fc.getProperties().remove("fromTimeline");
+                    midiInputService.sendMotorFaderValue(def.index(), 255);
+                }
+                HardwareEncoder enc = encoderControls.get(def.index());
+                if (enc != null) {
+                    enc.setValue(255);
+                }
+            }
+        }
     }
 
     /**
@@ -428,9 +460,11 @@ public class MatrixWorkspaceView extends SplitPane {
         faderCanvas.valueProperty().addListener((obs, oldV, newV) -> {
             int val = newV.intValue();
             lblValue.setText(String.valueOf(val));
-            matrixService.setSlotLevel(slotIndex, val);
-            if (!Boolean.TRUE.equals(faderCanvas.getProperties().get("fromMidi"))) {
-                midiInputService.sendMotorFaderValue(slotIndex, val);
+            if (!Boolean.TRUE.equals(faderCanvas.getProperties().get("fromTimeline"))) {
+                matrixService.setSlotLevel(slotIndex, val);
+                if (!Boolean.TRUE.equals(faderCanvas.getProperties().get("fromMidi"))) {
+                    midiInputService.sendMotorFaderValue(slotIndex, val);
+                }
             }
         });
 

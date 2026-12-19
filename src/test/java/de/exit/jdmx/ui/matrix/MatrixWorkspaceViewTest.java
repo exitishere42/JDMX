@@ -254,4 +254,31 @@ class MatrixWorkspaceViewTest {
         assertThat(workspace.getEncoderNodes()).isEmpty();
         assertThat(workspace.getSlotNodes()).hasSize(8);
     }
+
+    @Test
+    @DisplayName("Wenn eine Szene aktiviert wird (z. B. durch Timeline), geht der zugehörige Matrix-Fader auf 255")
+    void testSceneAppliedMovesMatrixFaderTo255() {
+        DmxService dmxService = Mockito.mock(DmxService.class);
+        SceneService sceneService = Mockito.mock(SceneService.class);
+        ChaserService chaserService = Mockito.mock(ChaserService.class);
+        ProjectExplorerService explorerService = new ProjectExplorerService();
+        MatrixService matrixService = new MatrixService(dmxService, sceneService, chaserService);
+
+        MatrixWorkspaceView workspace = new MatrixWorkspaceView(matrixService, explorerService, sceneService, chaserService);
+        workspace.updateSlotGridForSize(500.0, 300.0);
+
+        workspace.createFaderAtSlot(1, 0, "Fader");
+        ExplorerItem sceneItem = new ExplorerItem("scene-1", "Red", ExplorerItemType.PRESET, false, "sun", javafx.scene.paint.Color.RED);
+        explorerService.addItem(sceneItem);
+        workspace.assignExplorerItemToSlot(1, 0, sceneItem);
+
+        workspace.syncControlsForAppliedScene("scene-1");
+
+        MatrixFaderCanvas fader = workspace.getFaderNodes().getFirst().getChildren().stream()
+                .filter(n -> n instanceof MatrixFaderCanvas)
+                .map(n -> (MatrixFaderCanvas) n)
+                .findFirst()
+                .orElseThrow();
+        assertThat(fader.getValue()).isEqualTo(255);
+    }
 }

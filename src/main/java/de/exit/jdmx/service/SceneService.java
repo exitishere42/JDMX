@@ -13,6 +13,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -34,6 +35,7 @@ public class SceneService implements AutoCloseable {
     private final ScheduledExecutorService fadeExecutor;
     private ScheduledFuture<?> activeFadeTask;
     private final List<Runnable> changeListeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<String>> sceneAppliedListeners = new CopyOnWriteArrayList<>();
 
     public SceneService(DmxService dmxService) {
         this.dmxService = Objects.requireNonNull(dmxService, "dmxService must not be null");
@@ -213,8 +215,22 @@ public class SceneService implements AutoCloseable {
      * @param scene  Szenendefinition
      * @param fadeMs Überblendzeit in Millisekunden
      */
+    /**
+     * Registriert einen Listener, der benachrichtigt wird, sobald eine Szene angewendet wird.
+     *
+     * @param listener Callback mit der {@code sceneId}
+     */
+    public void addSceneAppliedListener(Consumer<String> listener) {
+        if (listener != null) {
+            sceneAppliedListeners.add(listener);
+        }
+    }
+
     public void applyScene(SceneDefinition scene, int fadeMs) {
         if (scene == null) return;
+        for (Consumer<String> listener : sceneAppliedListeners) {
+            listener.accept(scene.getId());
+        }
 
         Map<Integer, Map<Integer, Integer>> targetChannels = scene.getChannelValues();
         if (targetChannels.isEmpty()) return;
