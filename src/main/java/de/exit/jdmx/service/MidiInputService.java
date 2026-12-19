@@ -42,6 +42,8 @@ public class MidiInputService {
     private final MatrixService matrixService;
     private final Map<MidiBinding, Integer> bindingToButton = new ConcurrentHashMap<>();
     private final Map<Integer, MidiBinding> buttonToBinding = new ConcurrentHashMap<>();
+    private final Map<Integer, Long> lastMidiInputTimestamp = new ConcurrentHashMap<>();
+    private final Map<Integer, Integer> lastSentMotorValue = new ConcurrentHashMap<>();
     private final Set<Integer> invertedButtons = ConcurrentHashMap.newKeySet();
     private final List<MidiDevice> openedInputDevices = new ArrayList<>();
     private final List<MidiDevice> openedOutputDevices = new ArrayList<>();
@@ -226,12 +228,24 @@ public class MidiInputService {
         if (!motorFaderSlots.contains(slotIndex) || outputReceivers.isEmpty()) {
             return;
         }
+        // Schutz gegen Motor-Kampf: Wenn der Nutzer den Fader gerade physisch am Pult bewegt (< 250 ms), nichts zurücksenden
+        Long lastInput = lastMidiInputTimestamp.get(slotIndex);
+        if (lastInput != null && (System.currentTimeMillis() - lastInput) < 250L) {
+            return;
+        }
         MidiBinding binding = buttonToBinding.get(slotIndex);
         if (binding == null) {
             return;
         }
         int clamped = Math.max(0, Math.min(255, value0To255));
         int midiVal = (int) Math.round((clamped / 255.0) * 127.0);
+
+        // Endpunkt- & Duplikat-Schutz: Denselben MIDI-Wert nicht wiederholt senden
+        Integer lastSent = lastSentMotorValue.get(slotIndex);
+        if (lastSent != null && lastSent == midiVal) {
+            return;
+        }
+        lastSentMotorValue.put(slotIndex, midiVal);
         try {
             ShortMessage msg = new ShortMessage();
             int cmd = binding.isControlChange() ? ShortMessage.CONTROL_CHANGE : ShortMessage.NOTE_ON;
@@ -375,6 +389,8 @@ public class MidiInputService {
                     ? (127 - Math.max(0, Math.min(127, data2)))
                     : data2;
             if (isCc) {
+                lastMidiInputTimestamp.put(mappedButton, System.currentTimeMillis());
+                lastSentMotorValue.put(mappedButton, effectiveData2);
                 BiConsumer<Integer, Integer> cb = this.onControlValueChanged;
                 if (cb != null) {
                     int scaled = (int) Math.round((effectiveData2 / 127.0) * 255.0);
