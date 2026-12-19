@@ -13,6 +13,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * @param targetType  der Zieltyp (z. B. "SCENE", "CHASER", "NONE")
  * @param targetId    die ID der zugewiesenen Szene oder des Chasers
  * @param triggerMode der Trigger-Modus (z. B. "TOGGLE", "FLASH")
+ * @param controlType der Steuerungstyp ("BUTTON", "FADER", "ENCODER"), Standard "BUTTON"
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record MatrixButtonDataDto(
@@ -23,6 +24,15 @@ public record MatrixButtonDataDto(
         String color,
         String targetType,
         String targetId,
-        String triggerMode
+        String triggerMode,
+        String controlType
 ) {
+    /**
+     * Liefert den effektiven Steuerungstyp (Fallback auf "BUTTON" bei älteren Projektdateien).
+     *
+     * @return "BUTTON", "FADER" oder "ENCODER"
+     */
+    public String effectiveControlType() {
+        return (controlType == null || controlType.isBlank()) ? "BUTTON" : controlType;
+    }
 }

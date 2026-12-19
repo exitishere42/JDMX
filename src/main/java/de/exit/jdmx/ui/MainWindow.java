@@ -574,6 +574,9 @@ public class MainWindow extends StackPane {
         if (matrixService != null) {
             matrixService.clearAllButtons();
         }
+        if (matrixWorkspaceView != null) {
+            matrixWorkspaceView.clearAllControls();
+        }
         if (showTimelineWorkspaceView != null) {
             showTimelineWorkspaceView.getTimelineService().resetTimeline();
         }
@@ -852,17 +855,89 @@ public class MainWindow extends StackPane {
 
         List<MatrixButtonDataDto> matrixButtonDtos = new ArrayList<>();
         if (matrixService != null) {
+            int cols = matrixWorkspaceView != null ? matrixWorkspaceView.getCols() : matrixService.getGrid().getCols();
+            java.util.Map<Integer, String> faderAnchorsBySlot = new java.util.HashMap<>();
+            java.util.Map<Integer, String> encoderAnchorsBySlot = new java.util.HashMap<>();
+            if (matrixWorkspaceView != null) {
+                for (String anchor : matrixWorkspaceView.getFaderAnchors()) {
+                    String[] parts = anchor.split(",");
+                    if (parts.length == 2) {
+                        int topRow = Integer.parseInt(parts[0]);
+                        int col = Integer.parseInt(parts[1]);
+                        int slotIdx = (topRow + 1) * cols + col;
+                        faderAnchorsBySlot.put(slotIdx, anchor);
+                    }
+                }
+                for (String anchor : matrixWorkspaceView.getEncoderAnchors()) {
+                    String[] parts = anchor.split(",");
+                    if (parts.length == 2) {
+                        int row = Integer.parseInt(parts[0]);
+                        int col = Integer.parseInt(parts[1]);
+                        int slotIdx = row * cols + col;
+                        encoderAnchorsBySlot.put(slotIdx, anchor);
+                    }
+                }
+            }
+
+            java.util.Set<Integer> savedIndices = new java.util.HashSet<>();
             for (MatrixButtonDefinition btn : matrixService.getGrid().getButtons().values()) {
-                if (btn.isAssigned()) {
+                String controlType = "BUTTON";
+                int row = btn.row();
+                int col = btn.col();
+                if (faderAnchorsBySlot.containsKey(btn.index())) {
+                    controlType = "FADER";
+                    String[] parts = faderAnchorsBySlot.get(btn.index()).split(",");
+                    row = Integer.parseInt(parts[0]);
+                    col = Integer.parseInt(parts[1]);
+                } else if (encoderAnchorsBySlot.containsKey(btn.index())) {
+                    controlType = "ENCODER";
+                }
+
+                if (btn.isAssigned() || !"BUTTON".equals(controlType)) {
                     matrixButtonDtos.add(new MatrixButtonDataDto(
                             btn.index(),
-                            btn.row(),
-                            btn.col(),
+                            row,
+                            col,
                             btn.name(),
                             btn.color(),
                             btn.targetType().name(),
                             btn.targetId(),
-                            btn.triggerMode().name()
+                            btn.triggerMode().name(),
+                            controlType
+                    ));
+                    savedIndices.add(btn.index());
+                }
+            }
+
+            for (var entry : faderAnchorsBySlot.entrySet()) {
+                if (!savedIndices.contains(entry.getKey())) {
+                    String[] parts = entry.getValue().split(",");
+                    matrixButtonDtos.add(new MatrixButtonDataDto(
+                            entry.getKey(),
+                            Integer.parseInt(parts[0]),
+                            Integer.parseInt(parts[1]),
+                            "",
+                            MatrixButtonDefinition.DEFAULT_COLOR,
+                            MatrixTargetType.NONE.name(),
+                            null,
+                            MatrixTriggerMode.TOGGLE.name(),
+                            "FADER"
+                    ));
+                }
+            }
+            for (var entry : encoderAnchorsBySlot.entrySet()) {
+                if (!savedIndices.contains(entry.getKey())) {
+                    String[] parts = entry.getValue().split(",");
+                    matrixButtonDtos.add(new MatrixButtonDataDto(
+                            entry.getKey(),
+                            Integer.parseInt(parts[0]),
+                            Integer.parseInt(parts[1]),
+                            "",
+                            MatrixButtonDefinition.DEFAULT_COLOR,
+                            MatrixTargetType.NONE.name(),
+                            null,
+                            MatrixTriggerMode.TOGGLE.name(),
+                            "ENCODER"
                     ));
                 }
             }
@@ -1046,8 +1121,17 @@ public class MainWindow extends StackPane {
         // 6. Button Matrix wiederherstellen
         if (matrixService != null) {
             matrixService.clearAllButtons();
+            List<String> restoredFaders = new ArrayList<>();
+            List<String> restoredEncoders = new ArrayList<>();
             if (data.matrixButtons() != null) {
                 for (MatrixButtonDataDto bDto : data.matrixButtons()) {
+                    String controlType = bDto.effectiveControlType();
+                    if ("FADER".equals(controlType)) {
+                        restoredFaders.add(bDto.row() + "," + bDto.col());
+                    } else if ("ENCODER".equals(controlType)) {
+                        restoredEncoders.add(bDto.row() + "," + bDto.col());
+                    }
+
                     MatrixTargetType targetType = MatrixTargetType.NONE;
                     try {
                         targetType = MatrixTargetType.valueOf(bDto.targetType());
@@ -1059,18 +1143,23 @@ public class MainWindow extends StackPane {
                     } catch (Exception ignored) {
                     }
 
-                    MatrixButtonDefinition btn = new MatrixButtonDefinition(
-                            bDto.index(),
-                            bDto.row(),
-                            bDto.col(),
-                            bDto.name() != null ? bDto.name() : "",
-                            bDto.color() != null ? bDto.color() : MatrixButtonDefinition.DEFAULT_COLOR,
-                            targetType,
-                            bDto.targetId(),
-                            triggerMode
-                    );
-                    matrixService.getGrid().setButton(btn);
+                    if (targetType != MatrixTargetType.NONE && bDto.index() >= 0 && bDto.index() < matrixService.getGrid().getTotalButtons()) {
+                        MatrixButtonDefinition btn = new MatrixButtonDefinition(
+                                bDto.index(),
+                                bDto.row(),
+                                bDto.col(),
+                                bDto.name() != null ? bDto.name() : "",
+                                bDto.color() != null ? bDto.color() : MatrixButtonDefinition.DEFAULT_COLOR,
+                                targetType,
+                                bDto.targetId(),
+                                triggerMode
+                        );
+                        matrixService.getGrid().setButton(btn);
+                    }
                 }
+            }
+            if (matrixWorkspaceView != null) {
+                matrixWorkspaceView.restoreControls(restoredFaders, restoredEncoders);
             }
         }
 

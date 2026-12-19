@@ -295,4 +295,69 @@ class MainWindowProjectPersistenceTest {
 
         assertThat(testLatch.await(5, TimeUnit.SECONDS)).isTrue();
     }
+
+    @Test
+    @DisplayName("Persistiert und stellt Fader (1x2) und Encoder (1x1) der Button Matrix samt Zielen wieder her")
+    void shouldPersistAndRestoreMatrixFadersAndEncoders(@TempDir Path tempDir) throws Exception {
+        CountDownLatch testLatch = new CountDownLatch(1);
+        File projectFile = tempDir.resolve("matrix_controls_test.jdmx").toFile();
+        java.util.concurrent.atomic.AtomicReference<Throwable> failure = new java.util.concurrent.atomic.AtomicReference<>();
+
+        Platform.runLater(() -> {
+            try {
+                MainWindow window = new MainWindow(new ShortcutService(), new DmxService());
+                var matrixView = window.getMatrixWorkspaceView();
+
+                // Fader bei topRow=0, col=2 (untere Zelle row=1, col=2) mit Szene
+                matrixView.convertSlotToFader(1, 2);
+                int faderSlot = 1 * matrixView.getCols() + 2;
+                window.getMatrixService().assignTarget(faderSlot, de.exit.jdmx.core.model.MatrixTargetType.SCENE, "scene-fader", "Dimmer Master");
+
+                // Unbelegter Fader bei topRow=0, col=4 (untere Zelle row=1, col=4)
+                matrixView.convertSlotToFader(1, 4);
+
+                // Encoder bei row=2, col=3 mit Effekt/Chaser
+                matrixView.convertSlotToEncoder(2, 3);
+                int encoderSlot = 2 * matrixView.getCols() + 3;
+                window.getMatrixService().assignTarget(encoderSlot, de.exit.jdmx.core.model.MatrixTargetType.CHASER, "chaser-enc", "Speed");
+
+                // Projekt speichern
+                ProjectData data = window.buildCurrentProjectData();
+                new ProjectStorageService().saveProject(data, projectFile);
+
+                // Zurücksetzen
+                window.resetProjectState();
+                assertThat(matrixView.hasFaderAt(0, 2)).isFalse();
+                assertThat(matrixView.hasEncoderAt(2, 3)).isFalse();
+
+                // Projekt laden
+                ProjectData loaded = new ProjectStorageService().loadProject(projectFile);
+                window.applyProjectData(loaded);
+
+                // Verifizieren
+                assertThat(matrixView.hasFaderAt(0, 2)).isTrue();
+                assertThat(matrixView.hasFaderAt(0, 4)).isTrue();
+                assertThat(matrixView.hasEncoderAt(2, 3)).isTrue();
+
+                var restoredFaderBtn = window.getMatrixService().getGrid().getButton(faderSlot);
+                assertThat(restoredFaderBtn).isNotNull();
+                assertThat(restoredFaderBtn.isAssigned()).isTrue();
+                assertThat(restoredFaderBtn.targetId()).isEqualTo("scene-fader");
+
+                var restoredEncoderBtn = window.getMatrixService().getGrid().getButton(encoderSlot);
+                assertThat(restoredEncoderBtn).isNotNull();
+                assertThat(restoredEncoderBtn.isAssigned()).isTrue();
+                assertThat(restoredEncoderBtn.targetId()).isEqualTo("chaser-enc");
+            } catch (Throwable t) {
+                failure.set(t);
+            } finally {
+                testLatch.countDown();
+            }
+        });
+
+        assertThat(testLatch.await(5, TimeUnit.SECONDS)).isTrue();
+        if (failure.get() != null) {
+            throw new AssertionError(failure.get());
+        }
+    }
 }

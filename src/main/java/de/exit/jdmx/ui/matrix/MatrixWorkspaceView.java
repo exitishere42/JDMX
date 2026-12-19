@@ -610,6 +610,116 @@ public class MatrixWorkspaceView extends SplitPane {
     }
 
     /**
+     * Komfortmethode zum Erstellen eines 1×2-Faders mit Standardbeschriftung.
+     *
+     * @param row untere Zeilenposition
+     * @param col Spaltenposition
+     */
+    public void convertSlotToFader(int row, int col) {
+        createFaderAtSlot(row, col, null);
+    }
+
+    /**
+     * Komfortmethode zum Erstellen eines 1×1-Encoders mit Standardbeschriftung.
+     *
+     * @param row Zeilenposition
+     * @param col Spaltenposition
+     */
+    public void convertSlotToEncoder(int row, int col) {
+        createEncoderAtSlot(row, col, null);
+    }
+
+    /**
+     * Prüft, ob an der angegebenen oberen Anker-Position ein Fader existiert.
+     *
+     * @param topRow obere Zeilenposition
+     * @param col    Spaltenposition
+     * @return {@code true}, wenn ein Fader dort verankert ist
+     */
+    public boolean hasFaderAt(int topRow, int col) {
+        return faderAnchors.contains(key(topRow, col));
+    }
+
+    /**
+     * Prüft, ob an der angegebenen Position ein Encoder existiert.
+     *
+     * @param row Zeilenposition
+     * @param col Spaltenposition
+     * @return {@code true}, wenn ein Encoder dort verankert ist
+     */
+    public boolean hasEncoderAt(int row, int col) {
+        return encoderAnchors.contains(key(row, col));
+    }
+
+    /**
+     * Liefert alle aktuell gesetzten Fader-Anker im Format {@code "topRow:col"}.
+     *
+     * @return unveränderliche Menge der Fader-Anker
+     */
+    public Set<String> getFaderAnchors() {
+        return Collections.unmodifiableSet(new HashSet<>(faderAnchors));
+    }
+
+    /**
+     * Liefert alle aktuell gesetzten Encoder-Anker im Format {@code "row:col"}.
+     *
+     * @return unveränderliche Menge der Encoder-Anker
+     */
+    public Set<String> getEncoderAnchors() {
+        return Collections.unmodifiableSet(new HashSet<>(encoderAnchors));
+    }
+
+    /**
+     * Liefert die aktuelle Spaltenanzahl des Matrix-Rasters.
+     *
+     * @return Spaltenanzahl
+     */
+    public int getCols() {
+        return matrixService.getGrid().getCols();
+    }
+
+    /**
+     * Entfernt alle Fader- und Encoder-Definitionen aus der Ansicht und baut das Raster neu auf.
+     */
+    public void clearAllControls() {
+        faderAnchors.clear();
+        faderLabels.clear();
+        faderControls.clear();
+        encoderAnchors.clear();
+        encoderLabels.clear();
+        encoderControls.clear();
+        rebuildGridCells();
+    }
+
+    /**
+     * Stellt Fader- und Encoder-Anker aus einem geladenen Projekt wieder her und baut das Raster neu auf.
+     *
+     * @param faders   Fader-Anker im Format {@code "topRow:col"}
+     * @param encoders Encoder-Anker im Format {@code "row:col"}
+     */
+    public void restoreControls(java.util.Collection<String> faders, java.util.Collection<String> encoders) {
+        faderAnchors.clear();
+        faderLabels.clear();
+        faderControls.clear();
+        encoderAnchors.clear();
+        encoderLabels.clear();
+        encoderControls.clear();
+        if (faders != null) {
+            for (String anchor : faders) {
+                faderAnchors.add(anchor);
+                faderLabels.put(anchor, I18n.get("matrix.fader.default_name"));
+            }
+        }
+        if (encoders != null) {
+            for (String anchor : encoders) {
+                encoderAnchors.add(anchor);
+                encoderLabels.put(anchor, I18n.get("matrix.encoder.default_name"));
+            }
+        }
+        rebuildGridCells();
+    }
+
+    /**
      * Erstellt einen 1×1-Encoder an der angegebenen Position.
      *
      * @param row   Zeilenposition
