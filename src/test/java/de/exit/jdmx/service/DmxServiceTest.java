@@ -271,4 +271,23 @@ class DmxServiceTest {
         // Wert im Listener darf sich nicht mehr geändert haben
         assertThat(lastVal.get()).isEqualTo(210);
     }
+
+    @Test
+    @DisplayName("setDmxOutputEnabled(false) blockiert jegliches Senden von DMX-Signalen")
+    void dmxOutputEnabled_blocksAllSendingWhenDisabled() throws Exception {
+        assertThat(dmxService.isDmxOutputEnabled()).isTrue();
+        dmxService.setDmxOutputEnabled(false);
+        assertThat(dmxService.isDmxOutputEnabled()).isFalse();
+
+        int beforeCount = dmxService.getTransmittedPacketCount();
+        dmxService.sendUniverse(0);
+        dmxService.sendAllUniverses();
+        dmxService.blackout();
+        assertThat(dmxService.getTransmittedPacketCount()).isEqualTo(beforeCount);
+
+        dmxService.setDmxOutputEnabled(true);
+        assertThat(dmxService.isDmxOutputEnabled()).isTrue();
+        dmxService.sendUniverse(0);
+        assertThat(dmxService.getTransmittedPacketCount()).isGreaterThan(beforeCount);
+    }
 }

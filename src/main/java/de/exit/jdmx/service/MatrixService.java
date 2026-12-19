@@ -138,6 +138,35 @@ public class MatrixService {
         }
     }
 
+    /**
+     * Setzt die proportionale Intensität ({@code 0..255}) für eine auf einem Fader oder Encoder
+     * zugewiesene Szene. Jeder Kanal der Szene wird dabei mit {@code level / 255.0} skaliert.
+     *
+     * @param index der Slot-Index
+     * @param level der DMX-Skalierungswert ({@code 0..255})
+     */
+    public synchronized void setSlotLevel(int index, int level) {
+        MatrixButtonDefinition btn = grid.getButton(index);
+        if (btn == null || !btn.isAssigned() || btn.targetId() == null) {
+            return;
+        }
+        int clamped = Math.max(0, Math.min(255, level));
+        double factor = clamped / 255.0;
+
+        if (btn.targetType() == MatrixTargetType.SCENE) {
+            SceneDefinition scene = sceneService.getScene(btn.targetId());
+            if (scene != null) {
+                for (Map.Entry<Integer, Map<Integer, Integer>> uniEntry : scene.getChannelValues().entrySet()) {
+                    int universe = uniEntry.getKey();
+                    for (Map.Entry<Integer, Integer> chEntry : uniEntry.getValue().entrySet()) {
+                        int scaled = (int) Math.round(chEntry.getValue() * factor);
+                        dmxService.setChannel(universe, chEntry.getKey(), Math.max(0, Math.min(255, scaled)));
+                    }
+                }
+            }
+        }
+    }
+
     private void activateButton(int index, MatrixButtonDefinition btn) {
         activeButtons.add(index);
         AppLogger.info("[MATRIX] Button " + index + " ('" + btn.name() + "') aktiviert (" + btn.triggerMode() + ")");

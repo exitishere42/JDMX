@@ -121,4 +121,24 @@ class UniversePatchTableTest {
             assertThat(row.getConfigBtn()).isNotNull();
         }
     }
+
+    @Test
+    @DisplayName("Sollte DMX-Out-Toggle bereitstellen und DmxService-Ausgabe an-/ausschalten")
+    void shouldToggleDmxOutputOnAndOff() {
+        de.exit.jdmx.service.DmxService dmxService = new de.exit.jdmx.service.DmxService();
+        UniversePatchTable table = new UniversePatchTable();
+        table.setDmxService(dmxService);
+
+        assertThat(table.getBtnDmxOutput()).isNotNull();
+        assertThat(table.getBtnDmxOutput().isSelected()).isTrue();
+        assertThat(dmxService.isDmxOutputEnabled()).isTrue();
+
+        table.getBtnDmxOutput().fire();
+        assertThat(table.getBtnDmxOutput().isSelected()).isFalse();
+        assertThat(dmxService.isDmxOutputEnabled()).isFalse();
+
+        table.getBtnDmxOutput().fire();
+        assertThat(table.getBtnDmxOutput().isSelected()).isTrue();
+        assertThat(dmxService.isDmxOutputEnabled()).isTrue();
+    }
 }

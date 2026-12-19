@@ -3,6 +3,7 @@ package de.exit.jdmx.ui.io;
 import de.exit.jdmx.core.i18n.I18n;
 import de.exit.jdmx.core.model.MergeMode;
 import de.exit.jdmx.core.model.UniverseConfig;
+import de.exit.jdmx.service.DmxService;
 import de.exit.jdmx.service.HardwareDiscoveryService;
 import de.exit.jdmx.ui.MainWindow;
 import de.exit.jdmx.ui.component.CustomDropdownButton;
@@ -17,6 +18,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -49,6 +51,8 @@ public class UniversePatchTable extends VBox {
     private final List<UniverseRow> universeRows = new ArrayList<>();
     private final List<HBox> dividers = new ArrayList<>();
     private final Label titleLabel;
+    private final ToggleButton btnDmxOutput;
+    private final LucideIcon dmxOutputIcon;
     private final Button btnRefresh;
     private Label lblUni;
     private Label lblIn;
@@ -56,6 +60,7 @@ public class UniversePatchTable extends VBox {
     private Label lblMerge;
     private Label lblStatus;
     private MainWindow mainWindow;
+    private DmxService dmxService;
     private Runnable onConfigChanged;
 
     /**
@@ -99,6 +104,20 @@ public class UniversePatchTable extends VBox {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
+        this.dmxOutputIcon = new LucideIcon("power", 12, Color.web("#22C55E"));
+        this.btnDmxOutput = new ToggleButton("DMX Out");
+        btnDmxOutput.setGraphic(dmxOutputIcon);
+        btnDmxOutput.setCursor(Cursor.HAND);
+        btnDmxOutput.setSelected(true);
+        updateDmxOutputButtonStyle(true);
+        btnDmxOutput.setOnAction(e -> {
+            boolean enabled = btnDmxOutput.isSelected();
+            updateDmxOutputButtonStyle(enabled);
+            if (dmxService != null) {
+                dmxService.setDmxOutputEnabled(enabled);
+            }
+        });
+
         this.btnRefresh = new Button(I18n.get("io.refresh"));
         btnRefresh.getStyleClass().add("io-refresh-btn");
         LucideIcon refreshIcon = new LucideIcon("refresh-cw", 12, Color.web("#9CA3AF"));
@@ -121,7 +140,8 @@ public class UniversePatchTable extends VBox {
         });
         btnRefresh.setOnAction(e -> refreshHardware());
 
-        topBar.getChildren().addAll(titleLabel, spacer, btnRefresh);
+        topBar.setSpacing(8);
+        topBar.getChildren().addAll(titleLabel, spacer, btnDmxOutput, btnRefresh);
         getChildren().add(topBar);
 
         // 2. Tabellenkopf mit pixelgenauen Breiten
@@ -145,6 +165,10 @@ public class UniversePatchTable extends VBox {
             }
         }
 
+        if (mainWindow != null && mainWindow.getDmxService() != null) {
+            setDmxService(mainWindow.getDmxService());
+        }
+
         // Dynamischer Sprachwechsel
         I18n.addLanguageChangeListener(lang -> {
             if (Platform.isFxApplicationThread()) {
@@ -157,6 +181,46 @@ public class UniversePatchTable extends VBox {
 
     public void setMainWindow(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
+        if (mainWindow != null && mainWindow.getDmxService() != null) {
+            setDmxService(mainWindow.getDmxService());
+        }
+    }
+
+    /**
+     * Verknüpft den {@link DmxService}, sodass der DMX-Out-Schalter die globale DMX-Ausgabe steuert.
+     *
+     * @param dmxService aktiver DMX-Service (darf {@code null} sein)
+     */
+    public void setDmxService(DmxService dmxService) {
+        this.dmxService = dmxService;
+        if (dmxService != null) {
+            boolean enabled = dmxService.isDmxOutputEnabled();
+            btnDmxOutput.setSelected(enabled);
+            updateDmxOutputButtonStyle(enabled);
+        }
+    }
+
+    /**
+     * Liefert den Toggle-Button zum Ein-/Ausschalten des DMX-Outputs.
+     *
+     * @return {@link ToggleButton} für DMX Out
+     */
+    public ToggleButton getBtnDmxOutput() {
+        return btnDmxOutput;
+    }
+
+    private void updateDmxOutputButtonStyle(boolean enabled) {
+        if (enabled) {
+            btnDmxOutput.setStyle("-fx-background-color: #14261B; -fx-border-color: #22C55E; " +
+                    "-fx-border-radius: 4px; -fx-background-radius: 4px; -fx-text-fill: #E5E7EB; " +
+                    "-fx-font-size: 11px; -fx-font-weight: 600; -fx-padding: 4 10 4 8;");
+            dmxOutputIcon.setColor(Color.web("#22C55E"));
+        } else {
+            btnDmxOutput.setStyle("-fx-background-color: #241618; -fx-border-color: #EF4444; " +
+                    "-fx-border-radius: 4px; -fx-background-radius: 4px; -fx-text-fill: #FCA5A5; " +
+                    "-fx-font-size: 11px; -fx-font-weight: 600; -fx-padding: 4 10 4 8;");
+            dmxOutputIcon.setColor(Color.web("#EF4444"));
+        }
     }
 
     public MainWindow getMainWindow() {

@@ -180,6 +180,9 @@ public class AudioAnalysisService {
                 float[] highBand = resamplePeaks(toFloatArray(highPeaks), DEFAULT_WAVEFORM_POINTS, refMax);
                 int[] bpmPerSec = detectBpmPerSecond(rawLow, durationMs, refMax);
                 int dominantBpm = detectDominantBpm(bpmPerSec);
+                if (dominantBpm > 0) {
+                    java.util.Arrays.fill(bpmPerSec, dominantBpm);
+                }
                 return new AudioAnalysisResult(durationMs, waveform, (int) sampleRate, lowBand, midBand, highBand, bpmPerSec, dominantBpm);
             }
         }
@@ -287,6 +290,9 @@ public class AudioAnalysisService {
             float[] highBand = resamplePeaks(toFloatArray(highPeaks), DEFAULT_WAVEFORM_POINTS, refMax);
             int[] bpmPerSec = detectBpmPerSecond(rawLow, durationMs, refMax);
             int dominantBpm = detectDominantBpm(bpmPerSec);
+            if (dominantBpm > 0) {
+                java.util.Arrays.fill(bpmPerSec, dominantBpm);
+            }
             return new AudioAnalysisResult(durationMs, waveform, sampleRate, lowBand, midBand, highBand, bpmPerSec, dominantBpm);
         } catch (Exception e) {
             log.warn("Fehler beim MP3-Parsing von '{}': {}", mp3File.getName(), e.getMessage());
@@ -457,16 +463,21 @@ public class AudioAnalysisService {
         if (bpmPerSecond == null || bpmPerSecond.length == 0) {
             return 0;
         }
-        int[] histogram = new int[301];
-        int bestBpm = 0;
-        int bestCount = 0;
+        int[] rawHist = new int[301];
         for (int bpm : bpmPerSecond) {
             if (bpm >= 30 && bpm <= 300) {
-                histogram[bpm]++;
-                if (histogram[bpm] > bestCount) {
-                    bestCount = histogram[bpm];
-                    bestBpm = bpm;
-                }
+                rawHist[bpm]++;
+            }
+        }
+        int bestBpm = 0;
+        double bestScore = 0.0;
+        for (int bpm = 30; bpm <= 300; bpm++) {
+            double cluster = rawHist[bpm]
+                    + (bpm > 30 ? rawHist[bpm - 1] * 0.5 : 0.0)
+                    + (bpm < 300 ? rawHist[bpm + 1] * 0.5 : 0.0);
+            if (cluster > bestScore || (Double.compare(cluster, bestScore) == 0 && rawHist[bpm] > (bestBpm > 0 ? rawHist[bestBpm] : 0))) {
+                bestScore = cluster;
+                bestBpm = bpm;
             }
         }
         return bestBpm;

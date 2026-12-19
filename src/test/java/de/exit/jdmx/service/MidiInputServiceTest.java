@@ -96,4 +96,25 @@ class MidiInputServiceTest {
                 "Note 60 Off"
         );
     }
+
+    @Test
+    @DisplayName("MIDI-CC-Wert 0..127 wird für Fader/Encoder proportional auf 0..255 gemappt")
+    void testMidiControlChangeMapsTo0To255() {
+        AtomicReference<Integer> receivedSlot = new AtomicReference<>();
+        AtomicReference<Integer> receivedVal = new AtomicReference<>();
+        midiInputService.setOnControlValueChanged((slot, val) -> {
+            receivedSlot.set(slot);
+            receivedVal.set(val);
+        });
+
+        midiInputService.startLearn(5, b -> {});
+        midiInputService.processShortMessage(ShortMessage.CONTROL_CHANGE, 0, 10, 127);
+
+        midiInputService.processShortMessage(ShortMessage.CONTROL_CHANGE, 0, 10, 127);
+        assertThat(receivedSlot.get()).isEqualTo(5);
+        assertThat(receivedVal.get()).isEqualTo(255);
+
+        midiInputService.processShortMessage(ShortMessage.CONTROL_CHANGE, 0, 10, 0);
+        assertThat(receivedVal.get()).isEqualTo(0);
+    }
 }

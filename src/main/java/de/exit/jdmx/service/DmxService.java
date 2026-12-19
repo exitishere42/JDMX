@@ -60,6 +60,7 @@ public class DmxService implements AutoCloseable {
     private final java.util.concurrent.atomic.AtomicInteger currentRate = new java.util.concurrent.atomic.AtomicInteger(0);
     private java.util.function.Consumer<Integer> rateUpdateListener;
 
+    private final java.util.concurrent.atomic.AtomicBoolean dmxOutputEnabled = new java.util.concurrent.atomic.AtomicBoolean(true);
     private volatile boolean frameLoopRunning = false;
 
     /**
@@ -438,6 +439,9 @@ public class DmxService implements AutoCloseable {
         UniverseConfig config = configs[universeIndex];
         byte[] dmxData = universes[universeIndex].getDmxData();
 
+        if (!dmxOutputEnabled.get()) {
+            return;
+        }
         artNetSender.sendDmx(
                 config.artNetIp(),
                 config.artNetPort(),
@@ -460,6 +464,28 @@ public class DmxService implements AutoCloseable {
      */
     public int getCurrentRate() {
         return currentRate.get();
+    }
+
+    /**
+     * Gibt an, ob die globale DMX-Ausgabe aktuell aktiviert ist.
+     *
+     * @return {@code true}, wenn DMX-Signale gesendet werden dürfen
+     */
+    public boolean isDmxOutputEnabled() {
+        return dmxOutputEnabled.get();
+    }
+
+    /**
+     * Aktiviert oder deaktiviert die gesamte DMX-Ausgabe global.
+     * Bei Deaktivierung gehen keinerlei DMX-Pakete mehr über Art-Net/Output raus.
+     *
+     * @param enabled {@code true} zum Aktivieren, {@code false} zum Stummschalten der DMX-Ausgabe
+     */
+    public void setDmxOutputEnabled(boolean enabled) {
+        boolean previous = dmxOutputEnabled.getAndSet(enabled);
+        if (!previous && enabled) {
+            frameLoopExecutor.execute(this::sendAllUniverses);
+        }
     }
 
     /**

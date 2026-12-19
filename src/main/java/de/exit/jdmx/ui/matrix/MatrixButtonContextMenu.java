@@ -311,7 +311,7 @@ public class MatrixButtonContextMenu extends Popup {
      */
     public void setMode(Mode mode) {
         boolean showFader = mode == Mode.EMPTY_SLOT || mode == Mode.BUTTON;
-        boolean showMidi = mode == Mode.BUTTON;
+        boolean showMidi = mode == Mode.BUTTON || mode == Mode.FADER;
         boolean showDelete = mode == Mode.BUTTON || mode == Mode.FADER;
 
         faderText.setText(mode == Mode.BUTTON

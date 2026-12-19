@@ -194,37 +194,34 @@ class AudioAnalysisServiceTest {
     }
 
     @Test
-    @DisplayName("Sollte Medley-BPM-Segmente (120 BPM -> Stille -> 150 BPM) zeitaufgelöst erkennen")
-    void shouldDetectMedleyBpmSegmentsWithPauseBetweenSongs(@TempDir Path tempDir) throws IOException {
-        File medleyFile = tempDir.resolve("medley_120_pause_150.wav").toFile();
+    @DisplayName("Sollte BPM statisch für den gesamten Song erkennen und auch bei Pausen/Breaks konstant halten")
+    void shouldDetectStaticDominantBpmAcrossEntireSong(@TempDir Path tempDir) throws IOException {
+        File songFile = tempDir.resolve("static_120_with_break.wav").toFile();
         int sampleRate = 44100;
-        int totalSec = 18;
+        int totalSec = 14;
         AudioFormat format = new AudioFormat(sampleRate, 16, 1, true, false);
         int totalSamples = sampleRate * totalSec;
         byte[] pcmData = new byte[totalSamples * 2];
 
-        // 0..6s: 120 BPM (500 ms Intervall), 6..10s: Stille, 10..18s: 150 BPM (400 ms Intervall)
+        // 0..6s: 120 BPM, 6..8s: Break/Pause, 8..14s: 120 BPM
         addKickPulses(pcmData, sampleRate, 0.0, 6.0, 120.0);
-        addKickPulses(pcmData, sampleRate, 10.0, 18.0, 150.0);
+        addKickPulses(pcmData, sampleRate, 8.0, 14.0, 120.0);
 
         try (ByteArrayInputStream bais = new ByteArrayInputStream(pcmData);
              AudioInputStream ais = new AudioInputStream(bais, format, totalSamples)) {
-            AudioSystem.write(ais, AudioFileFormat.Type.WAVE, medleyFile);
+            AudioSystem.write(ais, AudioFileFormat.Type.WAVE, songFile);
         }
 
-        AudioAnalysisResult result = service.analyze(medleyFile);
+        AudioAnalysisResult result = service.analyze(songFile);
+        int dominant = result.detectedBpm();
         int[] bpmPerSec = result.bpmPerSecond();
 
-        assertThat(bpmPerSec).hasSizeGreaterThanOrEqualTo(18);
-        // Sekunde 2..4 klar im 120-BPM-Lied
-        assertThat(bpmPerSec[2]).isBetween(117, 123);
-        assertThat(bpmPerSec[3]).isBetween(117, 123);
-        // Sekunde 7..8 Erzählpause / Stille -> 0
-        assertThat(bpmPerSec[7]).isZero();
-        assertThat(bpmPerSec[8]).isZero();
-        // Sekunde 13..16 klar im 150-BPM-Lied
-        assertThat(bpmPerSec[13]).isBetween(146, 154);
-        assertThat(bpmPerSec[14]).isBetween(146, 154);
+        assertThat(dominant).isBetween(117, 123);
+        assertThat(bpmPerSec).hasSizeGreaterThanOrEqualTo(14);
+        // Statische BPM über das gesamte Lied – kein Herumgespringe in Breaks/Pausen
+        for (int bpm : bpmPerSec) {
+            assertThat(bpm).isEqualTo(dominant);
+        }
     }
 
     private void addKickPulses(byte[] pcmData, int sampleRate, double startSec, double endSec, double bpm) {

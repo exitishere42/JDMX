@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -44,6 +45,7 @@ public class MidiInputService {
 
     private volatile Integer learningButtonIndex = null;
     private volatile Consumer<MidiBinding> learnCallback = null;
+    private volatile BiConsumer<Integer, Integer> onControlValueChanged = null;
 
     /**
      * Erstellt einen neuen {@link MidiInputService}.
@@ -146,6 +148,15 @@ public class MidiInputService {
     }
 
     /**
+     * Registriert einen Callback für kontinuierliche MIDI-CC-Werte ({@code 0..255}) auf Fadern/Encodern.
+     *
+     * @param listener Callback mit {@code (slotIndex, value0To255)}
+     */
+    public void setOnControlValueChanged(BiConsumer<Integer, Integer> listener) {
+        this.onControlValueChanged = listener;
+    }
+
+    /**
      * Liefert das gelernte MIDI-Binding für einen Button.
      *
      * @param buttonIndex der Button-Index
@@ -229,10 +240,17 @@ public class MidiInputService {
             return;
         }
 
-        // 2. Live-Betrieb: Hold-Funktion
+        // 2. Live-Betrieb: Hold-Funktion + kontinuierliche Fader/Encoder-CC-Werte (0..255)
         MidiBinding key = new MidiBinding(isCc, channel, data1);
         Integer mappedButton = bindingToButton.get(key);
         if (mappedButton != null) {
+            if (isCc) {
+                BiConsumer<Integer, Integer> cb = this.onControlValueChanged;
+                if (cb != null) {
+                    int scaled = (int) Math.round((data2 / 127.0) * 255.0);
+                    cb.accept(mappedButton, Math.max(0, Math.min(255, scaled)));
+                }
+            }
             if (isNoteOn || (isCc && data2 >= 64)) {
                 matrixService.pressButton(mappedButton);
             } else if (isNoteOff || (isCc && data2 < 64)) {

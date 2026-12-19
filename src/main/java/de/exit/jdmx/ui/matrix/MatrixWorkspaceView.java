@@ -84,6 +84,8 @@ public class MatrixWorkspaceView extends SplitPane {
     private final List<VBox> encoderNodes = new ArrayList<>();
     private final Set<String> encoderAnchors = new HashSet<>();
     private final Map<String, String> encoderLabels = new HashMap<>();
+    private final Map<Integer, MatrixFaderCanvas> faderControls = new HashMap<>();
+    private final Map<Integer, HardwareEncoder> encoderControls = new HashMap<>();
     private final ProjectExplorerView projectExplorerView;
     private final Button btnExpandProjectExplorer;
 
@@ -183,6 +185,19 @@ public class MatrixWorkspaceView extends SplitPane {
         // Aktive Matrix-Buttons (z. B. via MIDI Hold) visuell synchronisieren
         matrixService.addMatrixChangeListener(() ->
                 javafx.application.Platform.runLater(this::updateActiveButtonStyles));
+
+        // Eingehende MIDI-CC-Werte (0..255) auf Fader/Encoder übertragen
+        midiInputService.setOnControlValueChanged((slotIdx, val) ->
+                javafx.application.Platform.runLater(() -> {
+                    MatrixFaderCanvas fc = faderControls.get(slotIdx);
+                    if (fc != null) {
+                        fc.setValue(val);
+                    }
+                    HardwareEncoder enc = encoderControls.get(slotIdx);
+                    if (enc != null) {
+                        enc.setValue(val);
+                    }
+                }));
     }
 
     /**
@@ -295,6 +310,8 @@ public class MatrixWorkspaceView extends SplitPane {
         assignedButtons.clear();
         faderNodes.clear();
         encoderNodes.clear();
+        faderControls.clear();
+        encoderControls.clear();
 
         for (int row = 0; row < currentRows; row++) {
             for (int col = 0; col < currentCols; col++) {
@@ -391,6 +408,8 @@ public class MatrixWorkspaceView extends SplitPane {
 
     private VBox createFaderCard(int topRow, int col, String title) {
         double faderHeight = BUTTON_SIZE * 2 + GRID_GAP;
+        int slotIndex = (topRow + 1) * Math.max(1, currentCols) + col;
+
         VBox card = new VBox(2);
         card.setPrefSize(BUTTON_SIZE, faderHeight);
         card.setMinSize(BUTTON_SIZE, faderHeight);
@@ -400,18 +419,27 @@ public class MatrixWorkspaceView extends SplitPane {
 
         MatrixFaderCanvas faderCanvas = new MatrixFaderCanvas(BUTTON_SIZE - 12, faderHeight - 28);
         VBox.setVgrow(faderCanvas, Priority.ALWAYS);
+        faderControls.put(slotIndex, faderCanvas);
 
         Label lblValue = new Label("0");
         lblValue.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 11px; -fx-font-weight: bold;");
-        faderCanvas.valueProperty().addListener((obs, oldV, newV) ->
-                lblValue.setText(String.valueOf(newV.intValue())));
+        faderCanvas.valueProperty().addListener((obs, oldV, newV) -> {
+            int val = newV.intValue();
+            lblValue.setText(String.valueOf(val));
+            matrixService.setSlotLevel(slotIndex, val);
+        });
 
         card.getChildren().addAll(faderCanvas, lblValue);
+        installDropTarget(card, topRow + 1, col);
 
         card.setOnContextMenuRequested(e -> {
             if (card.getScene() != null && card.getScene().getWindow() != null) {
                 MatrixButtonContextMenu menu = new MatrixButtonContextMenu();
                 menu.setMode(MatrixButtonContextMenu.Mode.FADER);
+                menu.setOnMidiLearnRequested(() ->
+                        midiInputService.startLearn(slotIndex, binding ->
+                                javafx.application.Platform.runLater(menu::markMidiLearned)));
+                menu.setOnLearnCancelled(midiInputService::cancelLearn);
                 menu.setOnDeleteRequested(() -> clearFaderAtSlot(topRow, col));
                 menu.showMenu(card.getScene().getWindow(), e.getScreenX(), e.getScreenY());
             }
@@ -422,6 +450,8 @@ public class MatrixWorkspaceView extends SplitPane {
     }
 
     private VBox createEncoderCard(int row, int col, String title) {
+        int slotIndex = row * Math.max(1, currentCols) + col;
+
         VBox card = new VBox(1);
         card.setPrefSize(BUTTON_SIZE, BUTTON_SIZE);
         card.setMinSize(BUTTON_SIZE, BUTTON_SIZE);
@@ -434,18 +464,27 @@ public class MatrixWorkspaceView extends SplitPane {
         hardwareEncoder.setMinSize(64, 64);
         hardwareEncoder.setMaxSize(68, 68);
         hardwareEncoder.setAccentColor(Color.web("#38BDF8"));
+        encoderControls.put(slotIndex, hardwareEncoder);
 
         Label lblValue = new Label("0");
         lblValue.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 10px; -fx-font-weight: bold;");
-        hardwareEncoder.valueProperty().addListener((obs, oldV, newV) ->
-                lblValue.setText(String.valueOf(newV.intValue())));
+        hardwareEncoder.valueProperty().addListener((obs, oldV, newV) -> {
+            int val = newV.intValue();
+            lblValue.setText(String.valueOf(val));
+            matrixService.setSlotLevel(slotIndex, val);
+        });
 
         card.getChildren().addAll(hardwareEncoder, lblValue);
+        installDropTarget(card, row, col);
 
         card.setOnContextMenuRequested(e -> {
             if (card.getScene() != null && card.getScene().getWindow() != null) {
                 MatrixButtonContextMenu menu = new MatrixButtonContextMenu();
                 menu.setMode(MatrixButtonContextMenu.Mode.FADER);
+                menu.setOnMidiLearnRequested(() ->
+                        midiInputService.startLearn(slotIndex, binding ->
+                                javafx.application.Platform.runLater(menu::markMidiLearned)));
+                menu.setOnLearnCancelled(midiInputService::cancelLearn);
                 menu.setOnDeleteRequested(() -> clearEncoderAtSlot(row, col));
                 menu.showMenu(card.getScene().getWindow(), e.getScreenX(), e.getScreenY());
             }
