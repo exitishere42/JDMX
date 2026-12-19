@@ -54,14 +54,19 @@ public class MatrixButtonContextMenu extends Popup {
     private final HBox midiInvertRow;
     private final StackPane invertIconHolder;
     private final Label invertLabel;
+    private final HBox motorFaderRow;
+    private final StackPane motorIconHolder;
+    private final Label motorLabel;
 
     private Runnable onCreateFaderRequested;
     private Runnable onCreateEncoderRequested;
     private Runnable onMidiLearnRequested;
     private Runnable onMidiInvertToggled;
+    private java.util.function.Consumer<Boolean> onMotorFaderToggled;
     private Runnable onLearnCancelled;
     private Runnable onDeleteRequested;
     private boolean faderCreateEnabled = true;
+    private boolean motorFaderEnabled = false;
     private boolean isLearning = false;
     private Window ownerWindow;
     private final Tooltip faderDisabledTooltip;
@@ -221,7 +226,29 @@ public class MatrixButtonContextMenu extends Popup {
 
         midiInvertRow.getChildren().addAll(invertIconHolder, invertLabel);
 
-        subContainer.getChildren().addAll(midiLearnRow, midiInvertRow);
+        this.motorFaderRow = new HBox(10);
+        motorFaderRow.getStyleClass().add("timeline-context-item");
+        motorFaderRow.setAlignment(Pos.CENTER_LEFT);
+        motorFaderRow.setPadding(new Insets(7, 10, 7, 10));
+
+        this.motorIconHolder = new StackPane();
+        motorIconHolder.setPrefSize(16, 16);
+        motorIconHolder.getChildren().setAll(new LucideIcon("circle", 13, Color.web("#9CA3AF")));
+
+        this.motorLabel = new Label(I18n.get("matrix.ctx.motor_fader"));
+        motorLabel.getStyleClass().add("timeline-context-label");
+        motorFaderRow.getChildren().addAll(motorIconHolder, motorLabel);
+
+        motorFaderRow.setOnMouseClicked(e -> {
+            motorFaderEnabled = !motorFaderEnabled;
+            updateMotorFaderIcon();
+            if (onMotorFaderToggled != null) {
+                onMotorFaderToggled.accept(motorFaderEnabled);
+            }
+            e.consume();
+        });
+
+        subContainer.getChildren().addAll(midiLearnRow, midiInvertRow, motorFaderRow);
         subPopup.getContent().add(subContainer);
 
         // Hover auf MIDI öffnet das zweite Dropdown rechts daneben
@@ -393,6 +420,37 @@ public class MatrixButtonContextMenu extends Popup {
 
         deleteRow.setVisible(showDelete);
         deleteRow.setManaged(showDelete);
+
+        boolean showMotor = mode == Mode.FADER;
+        motorFaderRow.setVisible(showMotor);
+        motorFaderRow.setManaged(showMotor);
+    }
+
+    private void updateMotorFaderIcon() {
+        if (motorFaderEnabled) {
+            motorIconHolder.getChildren().setAll(new LucideIcon("check", 14, Color.web("#10B981")));
+        } else {
+            motorIconHolder.getChildren().setAll(new LucideIcon("circle", 13, Color.web("#9CA3AF")));
+        }
+    }
+
+    /**
+     * Setzt den aktuellen Status der Motor-Fader-Option.
+     *
+     * @param enabled {@code true}, wenn Motor-Fader aktiv ist
+     */
+    public void setMotorFaderEnabled(boolean enabled) {
+        this.motorFaderEnabled = enabled;
+        updateMotorFaderIcon();
+    }
+
+    /**
+     * Setzt den Callback beim Umschalten von "Motor-Fader".
+     *
+     * @param callback Callback mit neuem Zustand
+     */
+    public void setOnMotorFaderToggled(java.util.function.Consumer<Boolean> callback) {
+        this.onMotorFaderToggled = callback;
     }
 
     /**

@@ -186,12 +186,14 @@ public class MatrixWorkspaceView extends SplitPane {
         matrixService.addMatrixChangeListener(() ->
                 javafx.application.Platform.runLater(this::updateActiveButtonStyles));
 
-        // Eingehende MIDI-CC-Werte (0..255) auf Fader/Encoder übertragen
+        // Eingehende MIDI-CC-Werte (0..255) auf Fader/Encoder übertragen (ohne Motor-Feedback-Loop)
         midiInputService.setOnControlValueChanged((slotIdx, val) ->
                 javafx.application.Platform.runLater(() -> {
                     MatrixFaderCanvas fc = faderControls.get(slotIdx);
                     if (fc != null) {
+                        fc.getProperties().put("fromMidi", Boolean.TRUE);
                         fc.setValue(val);
+                        fc.getProperties().remove("fromMidi");
                     }
                     HardwareEncoder enc = encoderControls.get(slotIdx);
                     if (enc != null) {
@@ -427,6 +429,9 @@ public class MatrixWorkspaceView extends SplitPane {
             int val = newV.intValue();
             lblValue.setText(String.valueOf(val));
             matrixService.setSlotLevel(slotIndex, val);
+            if (!Boolean.TRUE.equals(faderCanvas.getProperties().get("fromMidi"))) {
+                midiInputService.sendMotorFaderValue(slotIndex, val);
+            }
         });
 
         card.getChildren().addAll(faderCanvas, lblValue);
@@ -436,6 +441,8 @@ public class MatrixWorkspaceView extends SplitPane {
             if (card.getScene() != null && card.getScene().getWindow() != null) {
                 MatrixButtonContextMenu menu = new MatrixButtonContextMenu();
                 menu.setMode(MatrixButtonContextMenu.Mode.FADER);
+                menu.setMotorFaderEnabled(midiInputService.isMotorFaderEnabled(slotIndex));
+                menu.setOnMotorFaderToggled(enabled -> midiInputService.setMotorFaderEnabled(slotIndex, enabled));
                 menu.setMidiInverted(midiInputService.isButtonInverted(slotIndex));
                 menu.setOnMidiInvertToggled(() ->
                         menu.setMidiInverted(midiInputService.toggleButtonInverted(slotIndex)));

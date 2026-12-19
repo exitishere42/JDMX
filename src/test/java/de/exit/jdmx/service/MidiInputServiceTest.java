@@ -149,4 +149,30 @@ class MidiInputServiceTest {
         midiInputService.processShortMessage(ShortMessage.CONTROL_CHANGE, 0, 10, 127);
         assertThat(receivedVal.get()).isEqualTo(255);
     }
+
+    @Test
+    @DisplayName("Motor-Fader sendet MIDI-CC-Wert zurück ans Pult, wenn aktiviert")
+    void testMotorFaderSendsMidiOutputWhenEnabled() {
+        javax.sound.midi.Receiver mockReceiver = Mockito.mock(javax.sound.midi.Receiver.class);
+        midiInputService.addOutputReceiver(mockReceiver);
+
+        midiInputService.startLearn(5, b -> {});
+        midiInputService.processShortMessage(ShortMessage.CONTROL_CHANGE, 0, 10, 127);
+
+        // Standardmäßig aus -> kein Output
+        midiInputService.sendMotorFaderValue(5, 255);
+        Mockito.verifyNoInteractions(mockReceiver);
+
+        // Motor-Fader aktivieren -> sendet CC 10 mit 127
+        midiInputService.setMotorFaderEnabled(5, true);
+        assertThat(midiInputService.isMotorFaderEnabled(5)).isTrue();
+
+        midiInputService.sendMotorFaderValue(5, 255);
+        Mockito.verify(mockReceiver).send(Mockito.argThat(msg ->
+                msg instanceof ShortMessage sm
+                        && sm.getCommand() == ShortMessage.CONTROL_CHANGE
+                        && sm.getChannel() == 0
+                        && sm.getData1() == 10
+                        && sm.getData2() == 127), Mockito.eq(-1L));
+    }
 }

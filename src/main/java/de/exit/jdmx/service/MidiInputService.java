@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -43,6 +44,8 @@ public class MidiInputService {
     private final Map<Integer, MidiBinding> buttonToBinding = new ConcurrentHashMap<>();
     private final Set<Integer> invertedButtons = ConcurrentHashMap.newKeySet();
     private final List<MidiDevice> openedDevices = new ArrayList<>();
+    private final List<Receiver> outputReceivers = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final Set<Integer> motorFaderSlots = ConcurrentHashMap.newKeySet();
     private final List<Consumer<String>> signalListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     private volatile Integer learningButtonIndex = null;
@@ -94,6 +97,14 @@ public class MidiInputService {
                         });
                         openedDevices.add(device);
                         AppLogger.info("[MIDI] Eingang geöffnet: " + info.getName());
+                    }
+                    if (device.getMaxReceivers() != 0 && !openedDevices.contains(device)) {
+                        if (!device.isOpen()) {
+                            device.open();
+                        }
+                        outputReceivers.add(device.getReceiver());
+                        openedDevices.add(device);
+                        AppLogger.info("[MIDI] Ausgang geöffnet: " + info.getName());
                     }
                 } catch (Exception ex) {
                     AppLogger.warn("[MIDI] Gerät konnte nicht geöffnet werden (" + info.getName() + "): " + ex.getMessage());
@@ -156,6 +167,73 @@ public class MidiInputService {
      */
     public void setOnControlValueChanged(BiConsumer<Integer, Integer> listener) {
         this.onControlValueChanged = listener;
+    }
+
+    /**
+     * Fügt einen MIDI-Ausgangs-Receiver für Motor-Fader-Feedback hinzu (z. B. für Tests).
+     *
+     * @param receiver der {@link Receiver}
+     */
+    public void addOutputReceiver(Receiver receiver) {
+        if (receiver != null) {
+            outputReceivers.add(receiver);
+        }
+    }
+
+    /**
+     * Aktiviert oder deaktiviert das Motor-Fader-Feedback für einen Slot.
+     *
+     * @param slotIndex der Slot-Index
+     * @param enabled   {@code true}, wenn JDMX-Fader-Bewegungen ans Pult zurückgesendet werden sollen
+     */
+    public void setMotorFaderEnabled(int slotIndex, boolean enabled) {
+        if (enabled) {
+            motorFaderSlots.add(slotIndex);
+        } else {
+            motorFaderSlots.remove(slotIndex);
+        }
+    }
+
+    /**
+     * Prüft, ob Motor-Fader-Feedback für den Slot aktiviert ist.
+     *
+     * @param slotIndex der Slot-Index
+     * @return {@code true}, wenn aktiviert
+     */
+    public boolean isMotorFaderEnabled(int slotIndex) {
+        return motorFaderSlots.contains(slotIndex);
+    }
+
+    /**
+     * Sendet den aktuellen virtuellen Fader-Wert ({@code 0..255}) als MIDI-CC ({@code 0..127})
+     * an alle geöffneten MIDI-Ausgänge, sofern Motor-Fader für diesen Slot aktiviert ist.
+     *
+     * @param slotIndex   der Slot-Index
+     * @param value0To255 der Fader-Wert ({@code 0..255})
+     */
+    public void sendMotorFaderValue(int slotIndex, int value0To255) {
+        if (!motorFaderSlots.contains(slotIndex) || outputReceivers.isEmpty()) {
+            return;
+        }
+        MidiBinding binding = buttonToBinding.get(slotIndex);
+        if (binding == null) {
+            return;
+        }
+        int clamped = Math.max(0, Math.min(255, value0To255));
+        int midiVal = (int) Math.round((clamped / 255.0) * 127.0);
+        try {
+            ShortMessage msg = new ShortMessage();
+            int cmd = binding.isControlChange() ? ShortMessage.CONTROL_CHANGE : ShortMessage.NOTE_ON;
+            msg.setMessage(cmd, binding.channel(), binding.data1(), midiVal);
+            for (Receiver receiver : outputReceivers) {
+                try {
+                    receiver.send(msg, -1L);
+                } catch (Exception ignored) {
+                }
+            }
+        } catch (Exception ex) {
+            AppLogger.warn("[MIDI] Motor-Fader-Ausgabe fehlgeschlagen: " + ex.getMessage());
+        }
     }
 
     /**
