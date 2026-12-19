@@ -43,7 +43,8 @@ public class MidiInputService {
     private final Map<MidiBinding, Integer> bindingToButton = new ConcurrentHashMap<>();
     private final Map<Integer, MidiBinding> buttonToBinding = new ConcurrentHashMap<>();
     private final Set<Integer> invertedButtons = ConcurrentHashMap.newKeySet();
-    private final List<MidiDevice> openedDevices = new ArrayList<>();
+    private final List<MidiDevice> openedInputDevices = new ArrayList<>();
+    private final List<MidiDevice> openedOutputDevices = new ArrayList<>();
     private final List<Receiver> outputReceivers = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final Set<Integer> motorFaderSlots = ConcurrentHashMap.newKeySet();
     private final List<Consumer<String>> signalListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -77,7 +78,7 @@ public class MidiInputService {
             for (MidiDevice.Info info : infos) {
                 try {
                     MidiDevice device = MidiSystem.getMidiDevice(info);
-                    if (device.getMaxTransmitters() != 0 && !openedDevices.contains(device)) {
+                    if (device.getMaxTransmitters() != 0 && !openedInputDevices.contains(device)) {
                         if (!device.isOpen()) {
                             device.open();
                         }
@@ -95,15 +96,15 @@ public class MidiInputService {
                                 // Keine Aktion nötig
                             }
                         });
-                        openedDevices.add(device);
+                        openedInputDevices.add(device);
                         AppLogger.info("[MIDI] Eingang geöffnet: " + info.getName());
                     }
-                    if (device.getMaxReceivers() != 0 && !openedDevices.contains(device)) {
+                    if (device.getMaxReceivers() != 0 && !openedOutputDevices.contains(device)) {
                         if (!device.isOpen()) {
                             device.open();
                         }
                         outputReceivers.add(device.getReceiver());
-                        openedDevices.add(device);
+                        openedOutputDevices.add(device);
                         AppLogger.info("[MIDI] Ausgang geöffnet: " + info.getName());
                     }
                 } catch (Exception ex) {
