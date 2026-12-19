@@ -117,4 +117,36 @@ class MidiInputServiceTest {
         midiInputService.processShortMessage(ShortMessage.CONTROL_CHANGE, 0, 10, 0);
         assertThat(receivedVal.get()).isEqualTo(0);
     }
+
+    @Test
+    @DisplayName("Invertierter MIDI-CC-Slider mappt 127 auf 0 und 0 auf 255")
+    void testInvertedMidiControlChangeMaps127To0And0To255() {
+        AtomicReference<Integer> receivedSlot = new AtomicReference<>();
+        AtomicReference<Integer> receivedVal = new AtomicReference<>();
+        midiInputService.setOnControlValueChanged((slot, val) -> {
+            receivedSlot.set(slot);
+            receivedVal.set(val);
+        });
+
+        midiInputService.startLearn(5, b -> {});
+        midiInputService.processShortMessage(ShortMessage.CONTROL_CHANGE, 0, 10, 127);
+
+        assertThat(midiInputService.isButtonInverted(5)).isFalse();
+        midiInputService.setButtonInverted(5, true);
+        assertThat(midiInputService.isButtonInverted(5)).isTrue();
+
+        midiInputService.processShortMessage(ShortMessage.CONTROL_CHANGE, 0, 10, 127);
+        assertThat(receivedSlot.get()).isEqualTo(5);
+        assertThat(receivedVal.get()).isEqualTo(0);
+        Mockito.verify(matrixService).releaseButton(5);
+
+        midiInputService.processShortMessage(ShortMessage.CONTROL_CHANGE, 0, 10, 0);
+        assertThat(receivedVal.get()).isEqualTo(255);
+        Mockito.verify(matrixService).pressButton(5);
+
+        // Zurück auf normal schalten
+        assertThat(midiInputService.toggleButtonInverted(5)).isFalse();
+        midiInputService.processShortMessage(ShortMessage.CONTROL_CHANGE, 0, 10, 127);
+        assertThat(receivedVal.get()).isEqualTo(255);
+    }
 }

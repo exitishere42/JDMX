@@ -51,10 +51,14 @@ public class MatrixButtonContextMenu extends Popup {
     private final HBox midiLearnRow;
     private final StackPane learnIconHolder;
     private final Label learnLabel;
+    private final HBox midiInvertRow;
+    private final StackPane invertIconHolder;
+    private final Label invertLabel;
 
     private Runnable onCreateFaderRequested;
     private Runnable onCreateEncoderRequested;
     private Runnable onMidiLearnRequested;
+    private Runnable onMidiInvertToggled;
     private Runnable onLearnCancelled;
     private Runnable onDeleteRequested;
     private boolean faderCreateEnabled = true;
@@ -202,19 +206,48 @@ public class MatrixButtonContextMenu extends Popup {
         learnLabel.getStyleClass().add("timeline-context-label");
 
         midiLearnRow.getChildren().addAll(learnIconHolder, learnLabel);
-        subContainer.getChildren().add(midiLearnRow);
+
+        this.midiInvertRow = new HBox(10);
+        midiInvertRow.getStyleClass().add("timeline-context-item");
+        midiInvertRow.setAlignment(Pos.CENTER_LEFT);
+        midiInvertRow.setPadding(new Insets(7, 10, 7, 10));
+
+        this.invertIconHolder = new StackPane();
+        invertIconHolder.setPrefSize(16, 16);
+        invertIconHolder.getChildren().setAll(new LucideIcon("arrow-up-down", 13, Color.web("#9CA3AF")));
+
+        this.invertLabel = new Label(I18n.get("matrix.ctx.midi_invert"));
+        invertLabel.getStyleClass().add("timeline-context-label");
+
+        midiInvertRow.getChildren().addAll(invertIconHolder, invertLabel);
+
+        subContainer.getChildren().addAll(midiLearnRow, midiInvertRow);
         subPopup.getContent().add(subContainer);
 
         // Hover auf MIDI öffnet das zweite Dropdown rechts daneben
         midiRow.setOnMouseEntered(e -> showSubMenu());
 
-        // Klick auf MIDI Learn startet Record-Modus und hält beide Menüs offen
+        // Klick auf MIDI Learn startet Record-Modus (nochmaliger Klick bricht ab und schließt)
         midiLearnRow.setOnMouseClicked(e -> {
             if (!isLearning) {
                 startLearnState();
                 if (onMidiLearnRequested != null) {
                     onMidiLearnRequested.run();
                 }
+            } else {
+                isLearning = false;
+                if (onLearnCancelled != null) {
+                    onLearnCancelled.run();
+                }
+                subPopup.hide();
+                hide();
+            }
+            e.consume();
+        });
+
+        midiInvertRow.setOnMouseClicked(e -> {
+            if (onMidiInvertToggled != null) {
+                onMidiInvertToggled.run();
             }
             e.consume();
         });
@@ -264,7 +297,7 @@ public class MatrixButtonContextMenu extends Popup {
 
     private void startLearnState() {
         isLearning = true;
-        setAutoHide(false);
+        setAutoHide(true);
         learnIconHolder.getChildren().setAll(new LucideIcon("circle", 13, Color.web("#EF4444")));
         learnLabel.setText("Record...");
     }
@@ -293,6 +326,31 @@ public class MatrixButtonContextMenu extends Popup {
      */
     public void setOnMidiLearnRequested(Runnable callback) {
         this.onMidiLearnRequested = callback;
+    }
+
+    /**
+     * Setzt den Callback, der beim Umschalten von "Invertieren" im MIDI-Untermenü ausgeführt wird.
+     *
+     * @param callback der Callback
+     */
+    public void setOnMidiInvertToggled(Runnable callback) {
+        this.onMidiInvertToggled = callback;
+    }
+
+    /**
+     * Aktualisiert die visuelle Markierung des Invertieren-Eintrags im MIDI-Untermenü.
+     *
+     * @param inverted {@code true}, wenn MIDI-CC für dieses Control invertiert ist
+     */
+    public void setMidiInverted(boolean inverted) {
+        invertLabel.setText(I18n.get("matrix.ctx.midi_invert"));
+        if (inverted) {
+            invertIconHolder.getChildren().setAll(new LucideIcon("check", 13, Color.web("#38BDF8")));
+            invertLabel.setStyle("-fx-text-fill: #38BDF8;");
+        } else {
+            invertIconHolder.getChildren().setAll(new LucideIcon("arrow-up-down", 13, Color.web("#9CA3AF")));
+            invertLabel.setStyle("");
+        }
     }
 
     /**
@@ -327,6 +385,9 @@ public class MatrixButtonContextMenu extends Popup {
 
         midiRow.setVisible(showMidi);
         midiRow.setManaged(showMidi);
+        boolean showInvert = mode == Mode.FADER;
+        midiInvertRow.setVisible(showInvert);
+        midiInvertRow.setManaged(showInvert);
         deleteDivider.setVisible(showMidi && showDelete);
         deleteDivider.setManaged(showMidi && showDelete);
 

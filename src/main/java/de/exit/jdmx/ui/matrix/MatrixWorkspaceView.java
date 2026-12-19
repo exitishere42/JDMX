@@ -436,6 +436,9 @@ public class MatrixWorkspaceView extends SplitPane {
             if (card.getScene() != null && card.getScene().getWindow() != null) {
                 MatrixButtonContextMenu menu = new MatrixButtonContextMenu();
                 menu.setMode(MatrixButtonContextMenu.Mode.FADER);
+                menu.setMidiInverted(midiInputService.isButtonInverted(slotIndex));
+                menu.setOnMidiInvertToggled(() ->
+                        menu.setMidiInverted(midiInputService.toggleButtonInverted(slotIndex)));
                 menu.setOnMidiLearnRequested(() ->
                         midiInputService.startLearn(slotIndex, binding ->
                                 javafx.application.Platform.runLater(menu::markMidiLearned)));
@@ -481,6 +484,9 @@ public class MatrixWorkspaceView extends SplitPane {
             if (card.getScene() != null && card.getScene().getWindow() != null) {
                 MatrixButtonContextMenu menu = new MatrixButtonContextMenu();
                 menu.setMode(MatrixButtonContextMenu.Mode.FADER);
+                menu.setMidiInverted(midiInputService.isButtonInverted(slotIndex));
+                menu.setOnMidiInvertToggled(() ->
+                        menu.setMidiInverted(midiInputService.toggleButtonInverted(slotIndex)));
                 menu.setOnMidiLearnRequested(() ->
                         midiInputService.startLearn(slotIndex, binding ->
                                 javafx.application.Platform.runLater(menu::markMidiLearned)));

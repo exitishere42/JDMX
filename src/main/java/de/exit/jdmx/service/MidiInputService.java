@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -40,6 +41,7 @@ public class MidiInputService {
     private final MatrixService matrixService;
     private final Map<MidiBinding, Integer> bindingToButton = new ConcurrentHashMap<>();
     private final Map<Integer, MidiBinding> buttonToBinding = new ConcurrentHashMap<>();
+    private final Set<Integer> invertedButtons = ConcurrentHashMap.newKeySet();
     private final List<MidiDevice> openedDevices = new ArrayList<>();
     private final List<Consumer<String>> signalListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
@@ -167,6 +169,42 @@ public class MidiInputService {
     }
 
     /**
+     * Gibt an, ob die MIDI-CC-Steuerung für diesen Button/Fader/Encoder invertiert ist.
+     *
+     * @param buttonIndex der Slot-/Button-Index
+     * @return {@code true}, wenn {@code 127 -> 0} und {@code 0 -> 255} gemappt wird
+     */
+    public boolean isButtonInverted(int buttonIndex) {
+        return invertedButtons.contains(buttonIndex);
+    }
+
+    /**
+     * Aktiviert oder deaktiviert die MIDI-CC-Invertierung für einen Button/Fader/Encoder.
+     *
+     * @param buttonIndex der Slot-/Button-Index
+     * @param inverted    {@code true} für invertiertes Mapping ({@code 127 -> 0})
+     */
+    public void setButtonInverted(int buttonIndex, boolean inverted) {
+        if (inverted) {
+            invertedButtons.add(buttonIndex);
+        } else {
+            invertedButtons.remove(buttonIndex);
+        }
+    }
+
+    /**
+     * Schaltet die MIDI-CC-Invertierung für einen Button/Fader/Encoder um.
+     *
+     * @param buttonIndex der Slot-/Button-Index
+     * @return neuer Invertierungszustand nach dem Umschalten
+     */
+    public boolean toggleButtonInverted(int buttonIndex) {
+        boolean next = !isButtonInverted(buttonIndex);
+        setButtonInverted(buttonIndex, next);
+        return next;
+    }
+
+    /**
      * Registriert einen Listener für eingehende MIDI-Signale (z. B. für die Live-Monitor-Anzeige).
      *
      * @param listener Consumer, der den formatierten Event-Text erhält (z. B. "CC 7: 127")
@@ -244,16 +282,19 @@ public class MidiInputService {
         MidiBinding key = new MidiBinding(isCc, channel, data1);
         Integer mappedButton = bindingToButton.get(key);
         if (mappedButton != null) {
+            int effectiveData2 = (isCc && invertedButtons.contains(mappedButton))
+                    ? (127 - Math.max(0, Math.min(127, data2)))
+                    : data2;
             if (isCc) {
                 BiConsumer<Integer, Integer> cb = this.onControlValueChanged;
                 if (cb != null) {
-                    int scaled = (int) Math.round((data2 / 127.0) * 255.0);
+                    int scaled = (int) Math.round((effectiveData2 / 127.0) * 255.0);
                     cb.accept(mappedButton, Math.max(0, Math.min(255, scaled)));
                 }
             }
-            if (isNoteOn || (isCc && data2 >= 64)) {
+            if (isNoteOn || (isCc && effectiveData2 >= 64)) {
                 matrixService.pressButton(mappedButton);
-            } else if (isNoteOff || (isCc && data2 < 64)) {
+            } else if (isNoteOff || (isCc && effectiveData2 < 64)) {
                 matrixService.releaseButton(mappedButton);
             }
         }
