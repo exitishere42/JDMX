@@ -120,7 +120,7 @@ public class MidiInputService {
      * Schließt alle geöffneten MIDI-Eingangsgeräte.
      */
     public synchronized void stopListening() {
-        for (MidiDevice device : openedDevices) {
+        for (MidiDevice device : openedInputDevices) {
             try {
                 if (device.isOpen()) {
                     device.close();
@@ -128,7 +128,17 @@ public class MidiInputService {
             } catch (Exception ignored) {
             }
         }
-        openedDevices.clear();
+        for (MidiDevice device : openedOutputDevices) {
+            try {
+                if (device.isOpen()) {
+                    device.close();
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        openedInputDevices.clear();
+        openedOutputDevices.clear();
+        outputReceivers.clear();
     }
 
     /**
