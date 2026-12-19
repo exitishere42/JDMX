@@ -383,7 +383,7 @@ public class MainWindow extends StackPane {
         });
         tabViews[0] = stageWorkspaceView;
 
-        this.lightDeskWorkspaceView = new LightDeskWorkspaceView(dmxService, stageWorkspaceView.getExplorerService());
+        this.lightDeskWorkspaceView = new LightDeskWorkspaceView(dmxService, stageWorkspaceView.getExplorerService(), settingsService);
         tabViews[1] = lightDeskWorkspaceView;
 
         this.matrixService = new MatrixService(dmxService, stageWorkspaceView.getSceneService(), stageWorkspaceView.getChaserService());

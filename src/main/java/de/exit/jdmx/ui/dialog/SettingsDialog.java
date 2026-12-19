@@ -2,6 +2,7 @@ package de.exit.jdmx.ui.dialog;
 
 import de.exit.jdmx.core.i18n.I18n;
 import de.exit.jdmx.core.log.AppLogger;
+import de.exit.jdmx.core.model.FaderDesign;
 import de.exit.jdmx.service.SettingsService;
 import de.exit.jdmx.service.ShortcutAction;
 import de.exit.jdmx.service.ShortcutItem;
@@ -59,6 +60,8 @@ public class SettingsDialog {
     private Label lblLang;
     private Label lblUiScale;
     private ComboBox<String> cbUiScale;
+    private Label lblFaderDesign;
+    private ComboBox<String> cbFaderDesign;
     private CheckBox cbFullscreen;
     private CheckBox cbConfirmExit;
     private Label lblAutoSave;
@@ -252,6 +255,33 @@ public class SettingsDialog {
         });
         scaleRow.getChildren().addAll(lblUiScale, cbUiScale);
 
+        // 2b. Fader-Design (Hardware / Modern)
+        HBox faderDesignRow = new HBox(12);
+        faderDesignRow.setAlignment(Pos.CENTER_LEFT);
+        this.lblFaderDesign = new Label(I18n.get("settings.fader_design"));
+        lblFaderDesign.getStyleClass().add("settings-label");
+        lblFaderDesign.setMinWidth(160);
+
+        String optHardware = I18n.get("settings.fader_design.hardware");
+        String optModern = I18n.get("settings.fader_design.modern");
+        this.cbFaderDesign = new ComboBox<>();
+        cbFaderDesign.getStyleClass().add("settings-combo");
+        cbFaderDesign.getItems().addAll(optHardware, optModern);
+        cbFaderDesign.setValue(settingsService.getFaderDesign() == FaderDesign.MODERN ? optModern : optHardware);
+        cbFaderDesign.valueProperty().addListener((obs, o, n) -> {
+            if (n != null) {
+                FaderDesign selected = n.equals(I18n.get("settings.fader_design.modern"))
+                        ? FaderDesign.MODERN
+                        : FaderDesign.HARDWARE;
+                settingsService.setFaderDesign(selected);
+                settingsService.saveGlobalSettings(shortcutService);
+                if (mainWindow != null && mainWindow.getCurrentProjectFile() != null) {
+                    mainWindow.autoSave();
+                }
+            }
+        });
+        faderDesignRow.getChildren().addAll(lblFaderDesign, cbFaderDesign);
+
         // 3. Vollbild beim Start
         this.cbFullscreen = new CheckBox(I18n.get("settings.fullscreen"));
         cbFullscreen.getStyleClass().add("settings-checkbox");
@@ -364,7 +394,7 @@ public class SettingsDialog {
         logRow.getChildren().addAll(tfLog, btnOpenLog, btnCopyLog);
         logBox.getChildren().addAll(lblLog, logRow);
 
-        box.getChildren().addAll(langRow, scaleRow, cbFullscreen, cbConfirmExit, autoSaveRow, folderBox, logBox);
+        box.getChildren().addAll(langRow, scaleRow, faderDesignRow, cbFullscreen, cbConfirmExit, autoSaveRow, folderBox, logBox);
         return box;
     }
 
@@ -616,6 +646,14 @@ public class SettingsDialog {
         if (btnTabShortcuts != null) btnTabShortcuts.setText(I18n.get("settings.tab.shortcuts"));
         if (lblLang != null) lblLang.setText(I18n.get("settings.language"));
         if (lblUiScale != null) lblUiScale.setText(I18n.get("settings.ui_scale"));
+        if (lblFaderDesign != null) lblFaderDesign.setText(I18n.get("settings.fader_design"));
+        if (cbFaderDesign != null) {
+            String optHardware = I18n.get("settings.fader_design.hardware");
+            String optModern = I18n.get("settings.fader_design.modern");
+            FaderDesign current = settingsService.getFaderDesign();
+            cbFaderDesign.getItems().setAll(optHardware, optModern);
+            cbFaderDesign.setValue(current == FaderDesign.MODERN ? optModern : optHardware);
+        }
         if (cbFullscreen != null) cbFullscreen.setText(I18n.get("settings.fullscreen"));
         if (cbConfirmExit != null) cbConfirmExit.setText(I18n.get("settings.confirm_exit"));
         if (lblAutoSave != null) lblAutoSave.setText(I18n.get("settings.autosave"));

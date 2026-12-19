@@ -150,4 +150,30 @@ class DeskScrollBarTest {
         assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
         if (error.get() != null) throw error.get();
     }
+
+    @Test
+    @DisplayName("Sollte sichtbare Kanalanzahl dynamisch anpassen und Scroll-Wert clampen")
+    void shouldUpdateVisibleChannelsAndClampValue() throws Throwable {
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<Throwable> error = new AtomicReference<>();
+
+        Platform.runLater(() -> {
+            try {
+                DeskScrollBar scrollBar = new DeskScrollBar(512, 32);
+                scrollBar.setValue(480.0);
+                assertThat(scrollBar.getMaxValue()).isEqualTo(480.0);
+
+                scrollBar.setVisibleChannels(48);
+                assertThat(scrollBar.getMaxValue()).isEqualTo(464.0);
+                assertThat(scrollBar.getValue()).isEqualTo(464.0);
+            } catch (Throwable t) {
+                error.set(t);
+            } finally {
+                latch.countDown();
+            }
+        });
+
+        assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
+        if (error.get() != null) throw error.get();
+    }
 }

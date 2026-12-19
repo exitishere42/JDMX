@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import de.exit.jdmx.core.i18n.I18n;
+import de.exit.jdmx.core.model.FaderDesign;
 import de.exit.jdmx.core.model.UpdateChannel;
 import de.exit.jdmx.core.project.model.SettingsDataDto;
 import org.slf4j.Logger;
@@ -46,9 +47,11 @@ public class SettingsService {
     private String discordBotToken = System.getProperty("jdmx.discord.bot_token", System.getenv().getOrDefault("JDMX_DISCORD_BOT_TOKEN", ""));
     private String discordRecipientUserId = System.getProperty("jdmx.discord.user_id", System.getenv().getOrDefault("JDMX_DISCORD_USER_ID", ""));
     private UpdateChannel updateChannel = UpdateChannel.defaultForVersion(UpdateService.CURRENT_VERSION);
+    private FaderDesign faderDesign = FaderDesign.HARDWARE;
 
     private final List<Consumer<Double>> uiScaleListeners = new CopyOnWriteArrayList<>();
     private final List<Consumer<UpdateChannel>> updateChannelListeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<FaderDesign>> faderDesignListeners = new CopyOnWriteArrayList<>();
 
     /**
      * Erstellt eine neue Instanz des {@link SettingsService} mit der standardmäßigen Konfigurationsdatei.
@@ -156,7 +159,8 @@ public class SettingsService {
                 uiScale,
                 discordBotToken,
                 discordRecipientUserId,
-                updateChannel
+                updateChannel,
+                faderDesign
         );
     }
 
@@ -194,6 +198,9 @@ public class SettingsService {
         if (dto.updateChannel() != null) {
             setUpdateChannel(dto.updateChannel());
         }
+        if (dto.faderDesign() != null) {
+            setFaderDesign(dto.faderDesign());
+        }
         if (shortcutService != null && dto.shortcuts() != null) {
             shortcutService.importShortcuts(dto.shortcuts());
         }
@@ -211,6 +218,7 @@ public class SettingsService {
         this.confirmExit = true;
         this.autoSaveInterval = "Alle 10 Minuten";
         this.defaultFolder = System.getProperty("user.home") + File.separator + "jdmx-shows";
+        setFaderDesign(FaderDesign.HARDWARE);
         I18n.setLanguage("de");
         notifyUiScaleListeners(this.uiScale);
         if (shortcutService != null) {
@@ -329,6 +337,54 @@ public class SettingsService {
         if (listener != null) {
             updateChannelListeners.add(listener);
         }
+    }
+
+    /**
+     * Liefert das konfigurierte Fader-Design für das LightDesk.
+     *
+     * @return aktuelles {@link FaderDesign} (Standard {@link FaderDesign#HARDWARE})
+     */
+    public FaderDesign getFaderDesign() {
+        return faderDesign != null ? faderDesign : FaderDesign.HARDWARE;
+    }
+
+    /**
+     * Setzt das Fader-Design und benachrichtigt registrierte Listener.
+     *
+     * @param faderDesign neues {@link FaderDesign}
+     */
+    public void setFaderDesign(FaderDesign faderDesign) {
+        FaderDesign newDesign = faderDesign != null ? faderDesign : FaderDesign.HARDWARE;
+        if (this.faderDesign != newDesign) {
+            this.faderDesign = newDesign;
+            for (Consumer<FaderDesign> listener : faderDesignListeners) {
+                try {
+                    listener.accept(newDesign);
+                } catch (Exception e) {
+                    log.error("Fehler im FaderDesign-Listener", e);
+                }
+            }
+        }
+    }
+
+    /**
+     * Registriert einen Listener für Änderungen am {@link FaderDesign}.
+     *
+     * @param listener Callback mit neuem Design
+     */
+    public void addFaderDesignListener(Consumer<FaderDesign> listener) {
+        if (listener != null && !faderDesignListeners.contains(listener)) {
+            faderDesignListeners.add(listener);
+        }
+    }
+
+    /**
+     * Entfernt einen Listener für Änderungen am {@link FaderDesign}.
+     *
+     * @param listener zu entfernender Callback
+     */
+    public void removeFaderDesignListener(Consumer<FaderDesign> listener) {
+        faderDesignListeners.remove(listener);
     }
 
     public File getGlobalConfigFile() {

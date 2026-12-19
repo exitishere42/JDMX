@@ -40,6 +40,8 @@ public class MatrixButtonContextMenu extends Popup {
     private final VBox mainContainer;
     private final HBox faderRow;
     private final Label faderText;
+    private final HBox encoderRow;
+    private final Label encoderText;
     private final Region faderDivider;
     private final HBox midiRow;
     private final Region deleteDivider;
@@ -51,6 +53,7 @@ public class MatrixButtonContextMenu extends Popup {
     private final Label learnLabel;
 
     private Runnable onCreateFaderRequested;
+    private Runnable onCreateEncoderRequested;
     private Runnable onMidiLearnRequested;
     private Runnable onLearnCancelled;
     private Runnable onDeleteRequested;
@@ -102,6 +105,25 @@ public class MatrixButtonContextMenu extends Popup {
             e.consume();
         });
 
+        // 0b. Eintrag: Encoder erstellen (1x1)
+        this.encoderRow = new HBox(10);
+        encoderRow.getStyleClass().add("timeline-context-item");
+        encoderRow.setAlignment(Pos.CENTER_LEFT);
+        encoderRow.setPadding(new Insets(7, 10, 7, 10));
+        LucideIcon encoderIcon = new LucideIcon("disc", 14, Color.web("#9CA3AF"));
+        this.encoderText = new Label(I18n.get("matrix.ctx.create_encoder"));
+        encoderText.getStyleClass().add("timeline-context-label");
+        encoderRow.getChildren().addAll(encoderIcon, encoderText);
+        encoderRow.setOnMouseEntered(e -> subPopup.hide());
+        encoderRow.setOnMouseClicked(e -> {
+            subPopup.hide();
+            hide();
+            if (onCreateEncoderRequested != null) {
+                onCreateEncoderRequested.run();
+            }
+            e.consume();
+        });
+
         this.faderDivider = new Region();
         faderDivider.setPrefHeight(1);
         faderDivider.setMinHeight(1);
@@ -147,7 +169,7 @@ public class MatrixButtonContextMenu extends Popup {
             e.consume();
         });
 
-        mainContainer.getChildren().addAll(faderRow, faderDivider, midiRow, deleteDivider, deleteRow);
+        mainContainer.getChildren().addAll(faderRow, encoderRow, faderDivider, midiRow, deleteDivider, deleteRow);
         getContent().add(mainContainer);
 
         // 2. Zweites Dropdown rechts daneben (Eintrag: MIDI Learn)
@@ -298,6 +320,8 @@ public class MatrixButtonContextMenu extends Popup {
 
         faderRow.setVisible(showFader);
         faderRow.setManaged(showFader);
+        encoderRow.setVisible(showFader);
+        encoderRow.setManaged(showFader);
         faderDivider.setVisible(showFader && showMidi);
         faderDivider.setManaged(showFader && showMidi);
 
@@ -332,6 +356,15 @@ public class MatrixButtonContextMenu extends Popup {
      */
     public void setOnCreateFaderRequested(Runnable callback) {
         this.onCreateFaderRequested = callback;
+    }
+
+    /**
+     * Setzt den Callback für "Encoder erstellen".
+     *
+     * @param callback der Callback
+     */
+    public void setOnCreateEncoderRequested(Runnable callback) {
+        this.onCreateEncoderRequested = callback;
     }
 
     /**

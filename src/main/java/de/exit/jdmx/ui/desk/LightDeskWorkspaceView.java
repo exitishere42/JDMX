@@ -6,6 +6,7 @@ import de.exit.jdmx.core.model.ExplorerItem;
 import de.exit.jdmx.core.model.FixtureInstance;
 import de.exit.jdmx.service.DmxService;
 import de.exit.jdmx.service.ProjectExplorerService;
+import de.exit.jdmx.service.SettingsService;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
@@ -13,6 +14,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
@@ -45,6 +47,7 @@ public class LightDeskWorkspaceView extends VBox {
     // Header Controls
     private final ComboBox<String> comboUniverse;
     private Label lblUniverse;
+    private ToggleButton btnHardwareFaderTest;
 
     // Layout
     private final SplitPane splitPane;
@@ -63,6 +66,17 @@ public class LightDeskWorkspaceView extends VBox {
      * @param explorerService Projekt-Explorer-Service für gepatchte Scheinwerfer
      */
     public LightDeskWorkspaceView(DmxService dmxService, ProjectExplorerService explorerService) {
+        this(dmxService, explorerService, null);
+    }
+
+    /**
+     * Erstellt einen neuen LightDesk-Arbeitsbereich mit voller DMX-, Projekt- und Einstellungs-Synchronisation.
+     *
+     * @param dmxService      DMX-Service für reale Universumsdaten &amp; Netzwerk-Output
+     * @param explorerService Projekt-Explorer-Service für gepatchte Scheinwerfer
+     * @param settingsService Einstellungs-Service für das Fader-Design (optional)
+     */
+    public LightDeskWorkspaceView(DmxService dmxService, ProjectExplorerService explorerService, SettingsService settingsService) {
         this.dmxService = Objects.requireNonNull(dmxService, "dmxService darf nicht null sein");
         this.explorerService = explorerService;
 
@@ -76,6 +90,10 @@ public class LightDeskWorkspaceView extends VBox {
 
         // 2. Oberes Fader-Dock (CanvasDeskView)
         this.canvasDeskView = new CanvasDeskView();
+        if (settingsService != null) {
+            canvasDeskView.setFaderDesign(settingsService.getFaderDesign());
+            settingsService.addFaderDesignListener(design -> Platform.runLater(() -> canvasDeskView.setFaderDesign(design)));
+        }
 
         this.topFaderDock = new VBox(canvasDeskView);
         topFaderDock.getStyleClass().add("desk-top-dock");
@@ -86,14 +104,25 @@ public class LightDeskWorkspaceView extends VBox {
         this.bottomWorkspaceArea = new StackPane(deskFixtureBarView);
         bottomWorkspaceArea.getStyleClass().add("desk-bottom-workspace");
 
-        // 4. Vertikaler SplitPane (Großzügiges oberes Dock, schlanke untere Leiste)
+        // 4. Vertikaler SplitPane (Feste 50/50-Aufteilung, nicht verschiebbar)
         this.splitPane = new SplitPane();
         splitPane.setOrientation(Orientation.VERTICAL);
         splitPane.getStyleClass().add("desk-vertical-split");
         splitPane.getItems().addAll(topFaderDock, bottomWorkspaceArea);
-        splitPane.setDividerPositions(0.78);
+        splitPane.setDividerPositions(0.5);
+        splitPane.getDividers().get(0).positionProperty().addListener((obs, oldPos, newPos) -> {
+            if (Math.abs(newPos.doubleValue() - 0.5) > 0.001) {
+                splitPane.setDividerPositions(0.5);
+            }
+        });
+        splitPane.skinProperty().addListener((obs, oldSkin, newSkin) -> {
+            if (newSkin != null) {
+                Platform.runLater(() -> splitPane.lookupAll(".split-pane-divider")
+                        .forEach(div -> div.setMouseTransparent(true)));
+            }
+        });
         SplitPane.setResizableWithParent(topFaderDock, true);
-        SplitPane.setResizableWithParent(bottomWorkspaceArea, false);
+        SplitPane.setResizableWithParent(bottomWorkspaceArea, true);
         VBox.setVgrow(splitPane, Priority.ALWAYS);
 
         getChildren().addAll(headerBar, splitPane);
@@ -170,7 +199,13 @@ public class LightDeskWorkspaceView extends VBox {
         });
 
         this.lblUniverse = new Label(I18n.get("io.col.universe") + ":");
-        header.getChildren().addAll(lblUniverse, comboUniverse);
+
+        // Umschalter zwischen Standard-Balken und Hardware-/Modern-Fadern
+        this.btnHardwareFaderTest = new ToggleButton("Hardware-Fader");
+        btnHardwareFaderTest.getStyleClass().add("toolbar-toggle-button");
+        btnHardwareFaderTest.setOnAction(e -> canvasDeskView.setHardwareFaderMode(btnHardwareFaderTest.isSelected()));
+
+        header.getChildren().addAll(lblUniverse, comboUniverse, btnHardwareFaderTest);
         return header;
     }
 
@@ -352,5 +387,9 @@ public class LightDeskWorkspaceView extends VBox {
 
     public StackPane getBottomWorkspaceArea() {
         return bottomWorkspaceArea;
+    }
+
+    public ToggleButton getHardwareFaderToggle() {
+        return btnHardwareFaderTest;
     }
 }

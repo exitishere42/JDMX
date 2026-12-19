@@ -34,7 +34,7 @@ public class DeskScrollBar extends Pane {
     public static final Color COLOR_CENTER_LINE_PRESSED = Color.WHITE;    // Grip-Linie aktiv
 
     private final int totalChannels;
-    private final int visibleChannels;
+    private int visibleChannels;
     private final Canvas canvas;
 
     private double value = 0.0; // 0 bis (totalChannels - visibleChannels)
@@ -217,6 +217,26 @@ public class DeskScrollBar extends Pane {
 
     public int getVisibleChannels() {
         return visibleChannels;
+    }
+
+    /**
+     * Aktualisiert die Anzahl gleichzeitig sichtbarer Kanäle im Viewport und clampt den Scroll-Wert.
+     *
+     * @param visibleChannels neue Anzahl sichtbarer Kanäle (1..totalChannels)
+     */
+    public void setVisibleChannels(int visibleChannels) {
+        int clampedVisible = Math.min(totalChannels, Math.max(1, visibleChannels));
+        if (this.visibleChannels != clampedVisible) {
+            this.visibleChannels = clampedVisible;
+            double maxVal = getMaxValue();
+            if (this.value > maxVal) {
+                this.value = maxVal;
+                if (onValueChanged != null) {
+                    onValueChanged.accept(this.value);
+                }
+            }
+            render();
+        }
     }
 
     public boolean isPressedState() {

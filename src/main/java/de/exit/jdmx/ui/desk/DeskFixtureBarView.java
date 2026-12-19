@@ -53,10 +53,10 @@ public class DeskFixtureBarView extends VBox {
     public DeskFixtureBarView() {
         setSpacing(6);
         setPadding(new Insets(8, 14, 8, 14));
-        setStyle("-fx-background-color: #141416; -fx-border-color: #27272A; -fx-border-width: 1 0 0 0;");
+        setStyle("-fx-background-color: transparent;");
         setPrefHeight(140);
         setMinHeight(80);
-        setMaxHeight(220);
+        setMaxHeight(Double.MAX_VALUE);
 
         // Überschrift (Fixture List / Fixture-Liste / Список приборов)
         this.titleLabel = new Label(I18n.get("fixture.list.title"));

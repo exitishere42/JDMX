@@ -1,7 +1,10 @@
 package de.exit.jdmx.ui.desk;
 
 import de.exit.jdmx.core.model.ChannelType;
+import de.exit.jdmx.core.model.FaderDesign;
 import javafx.application.Platform;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.paint.Color;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -253,5 +256,81 @@ class CanvasDeskViewTest {
         assertThat(CanvasDeskView.ICON_SIZE).isEqualTo(22.0);
         assertThat(CanvasDeskView.ICON_CENTER_Y).isEqualTo(17.0);
         assertThat(CanvasDeskView.COLOR_PRIMARY_ORANGE).isEqualTo(Color.web("#F59E0B"));
+    }
+
+    @Test
+    @DisplayName("Sollte standardmäßig im Balken-Modus starten und Hardware-Fader-Modus dynamisch skalieren")
+    void shouldDefaultToStandardBarModeAndSupportHardwareFaderMode() throws Throwable {
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<Throwable> error = new AtomicReference<>();
+
+        Platform.runLater(() -> {
+            try {
+                CanvasDeskView desk = new CanvasDeskView();
+                assertThat(desk.isHardwareFaderMode()).isFalse();
+                assertThat(desk.getFaderDesign()).isEqualTo(FaderDesign.HARDWARE);
+
+                desk.setHardwareFaderMode(true);
+                desk.setFaderDesign(FaderDesign.MODERN);
+                assertThat(desk.isHardwareFaderMode()).isTrue();
+                assertThat(desk.getFaderDesign()).isEqualTo(FaderDesign.MODERN);
+
+                desk.setSimulatedDimensions(640.0, 260.0);
+                int narrowCount = desk.getVisibleCount();
+
+                desk.setSimulatedDimensions(1280.0, 260.0);
+                int wideCount = desk.getVisibleCount();
+
+                assertThat(wideCount).isGreaterThan(narrowCount);
+                assertThat(desk.getScrollBar().getVisibleChannels()).isEqualTo(wideCount);
+            } catch (Throwable t) {
+                error.set(t);
+            } finally {
+                latch.countDown();
+            }
+        });
+
+        assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
+        if (error.get() != null) throw error.get();
+    }
+
+    @Test
+    @DisplayName("Sollte im Hardware-Fader-Modus Ziehen nur direkt über den Control Knob erlauben")
+    void shouldOnlyDragKnobInHardwareFaderMode() throws Throwable {
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<Throwable> error = new AtomicReference<>();
+
+        Platform.runLater(() -> {
+            try {
+                CanvasDeskView desk = new CanvasDeskView();
+                desk.setHardwareFaderMode(true);
+                desk.setSimulatedDimensions(1024.0, 260.0);
+                desk.setChannelValue(1, 0);
+
+                double colCenterX = desk.getChannelCenterX(1);
+                double knobY = desk.getKnobCenterY(0);
+
+                // Klick oben im leeren Bereich (außerhalb des Knobs) darf Wert nicht ändern
+                assertThat(desk.isPointOnKnob(1, colCenterX, 42.0)).isFalse();
+                desk.handleCanvasMousePressed(colCenterX, 42.0, MouseButton.PRIMARY);
+                desk.handleCanvasMouseDragged(colCenterX, 42.0);
+                desk.handleCanvasMouseReleased();
+                assertThat(desk.getChannelValue(1)).isEqualTo(0);
+
+                // Klick direkt auf die Kappe und Hochziehen ändert den Wert
+                assertThat(desk.isPointOnKnob(1, colCenterX, knobY)).isTrue();
+                desk.handleCanvasMousePressed(colCenterX, knobY, MouseButton.PRIMARY);
+                desk.handleCanvasMouseDragged(colCenterX, 60.0);
+                desk.handleCanvasMouseReleased();
+                assertThat(desk.getChannelValue(1)).isGreaterThan(100);
+            } catch (Throwable t) {
+                error.set(t);
+            } finally {
+                latch.countDown();
+            }
+        });
+
+        assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
+        if (error.get() != null) throw error.get();
     }
 }

@@ -1,6 +1,7 @@
 package de.exit.jdmx.service;
 
 import de.exit.jdmx.core.i18n.I18n;
+import de.exit.jdmx.core.model.FaderDesign;
 import de.exit.jdmx.core.model.UpdateChannel;
 import de.exit.jdmx.core.project.model.SettingsDataDto;
 import javafx.application.Platform;
@@ -200,5 +201,23 @@ class SettingsServiceTest {
 
         SettingsService loadedService = new SettingsService(configFile);
         assertThat(loadedService.getUpdateChannel()).isEqualTo(target);
+    }
+
+    @Test
+    @DisplayName("Sollte FaderDesign standardmäßig auf HARDWARE setzen, Listener benachrichtigen und speichern")
+    void shouldPersistAndNotifyFaderDesign(@TempDir Path tempDir) {
+        File configFile = tempDir.resolve("settings.json").toFile();
+        SettingsService service = new SettingsService(configFile);
+        assertThat(service.getFaderDesign()).isEqualTo(FaderDesign.HARDWARE);
+
+        AtomicReference<FaderDesign> notified = new AtomicReference<>();
+        service.addFaderDesignListener(notified::set);
+
+        service.setFaderDesign(FaderDesign.MODERN);
+        assertThat(notified.get()).isEqualTo(FaderDesign.MODERN);
+        service.saveGlobalSettings(null);
+
+        SettingsService loadedService = new SettingsService(configFile);
+        assertThat(loadedService.getFaderDesign()).isEqualTo(FaderDesign.MODERN);
     }
 }

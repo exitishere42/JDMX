@@ -60,7 +60,7 @@ class LightDeskWorkspaceViewTest {
                 // 2. SplitPane (großes Faderdock oben, schlanke Fixture-Leiste unten)
                 assertThat(desk.getSplitPane()).isNotNull();
                 assertThat(desk.getSplitPane().getOrientation()).isEqualTo(Orientation.VERTICAL);
-                assertThat(desk.getSplitPane().getDividerPositions()).contains(0.78);
+                assertThat(desk.getSplitPane().getDividerPositions()).contains(0.5);
 
                 // 3. Oberes Fader-Dock
                 assertThat(desk.getTopFaderDock()).isNotNull();
@@ -222,6 +222,40 @@ class LightDeskWorkspaceViewTest {
                 // Tab 2 auswählen
                 window.switchToTab(1);
                 assertThat(window.getHeaderBar().getActiveTabIndex()).isEqualTo(1);
+            } catch (Throwable t) {
+                error.set(t);
+            } finally {
+                latch.countDown();
+            }
+        });
+
+        assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
+        if (error.get() != null) throw error.get();
+    }
+
+    @Test
+    @DisplayName("Sollte Fader und Fixture-List immer 50/50 aufteilen und den Divider sperren")
+    void shouldAlwaysSplit5050AndLockDivider() throws Throwable {
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<Throwable> error = new AtomicReference<>();
+
+        Platform.runLater(() -> {
+            try {
+                LightDeskWorkspaceView desk = new LightDeskWorkspaceView(new DmxService(), new ProjectExplorerService());
+                assertThat(desk.getDeskFixtureBarView().getMaxHeight()).isEqualTo(Double.MAX_VALUE);
+                assertThat(desk.getSplitPane().getDividerPositions()[0]).isCloseTo(0.5, org.assertj.core.data.Offset.offset(0.02));
+
+                desk.getHardwareFaderToggle().fire();
+                assertThat(desk.getCanvasDeskView().isHardwareFaderMode()).isTrue();
+                assertThat(desk.getSplitPane().getDividerPositions()[0]).isCloseTo(0.5, org.assertj.core.data.Offset.offset(0.02));
+
+                desk.getHardwareFaderToggle().fire();
+                assertThat(desk.getCanvasDeskView().isHardwareFaderMode()).isFalse();
+                assertThat(desk.getSplitPane().getDividerPositions()[0]).isCloseTo(0.5, org.assertj.core.data.Offset.offset(0.02));
+
+                // Versuch, den Divider manuell zu verschieben, wird sofort auf 0.5 zurückgesetzt
+                desk.getSplitPane().setDividerPositions(0.8);
+                assertThat(desk.getSplitPane().getDividerPositions()[0]).isCloseTo(0.5, org.assertj.core.data.Offset.offset(0.02));
             } catch (Throwable t) {
                 error.set(t);
             } finally {

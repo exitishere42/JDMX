@@ -936,13 +936,14 @@ PopupRoot {
     -fx-border-color: #9CA3AF;
 }
 
-.matrix-fader-card {
+.matrix-fader-card,
+.matrix-encoder-card {
     -fx-background-color: #1E1E1E;
     -fx-border-color: #323232;
     -fx-border-width: 1px;
     -fx-background-radius: 10px;
     -fx-border-radius: 10px;
-    -fx-padding: 8px 6px;
+    -fx-padding: 6px;
 }
 
 .split-pane {
@@ -1520,6 +1521,12 @@ PopupRoot {
     -fx-padding: 0;
 }
 
+.desk-vertical-split > .split-pane-divider {
+    -fx-padding: 1 0 0 0;
+    -fx-background-color: #282828;
+    -fx-cursor: default;
+}
+
 .desk-top-dock {
     -fx-background-color: #121212;
     -fx-border-color: #282828;
@@ -1528,7 +1535,7 @@ PopupRoot {
 
 .desk-bottom-workspace {
     -fx-background-color: #121212;
-    -fx-alignment: CENTER;
+    -fx-alignment: TOP_LEFT;
 }
 
 /* LightDesk Fader Icon Hover Tooltip */
@@ -2024,5 +2031,99 @@ PopupRoot {
 
 .support-textarea:focused {
     -fx-border-color: #F87171;
+}
+
+/* --- Hardware-Fader im Licht-/Mischpult-Stil --- */
+.hardware-fader {
+    -fx-background-color: transparent;
+}
+
+.hardware-fader-slot {
+    -fx-background-color: #08080A;
+    -fx-border-color: #2A2A2E;
+    -fx-border-width: 1px;
+    -fx-background-radius: 3px;
+    -fx-border-radius: 3px;
+}
+
+.hardware-fader-fill {
+    -fx-background-color: #38BDF8;
+    -fx-opacity: 0.65;
+    -fx-background-radius: 1px;
+}
+
+.hardware-fader-tick {
+    -fx-background-color: #3A3A3A;
+}
+
+.hardware-fader-tick-major {
+    -fx-background-color: #6B7280;
+}
+
+.hardware-fader-cap {
+    -fx-background-color: linear-gradient(to bottom, #3E3E3E 0%, #242424 44%, #1C1C1C 56%, #343434 100%);
+    -fx-border-color: #545454 #141414 #0D0D0D #2A2A2A;
+    -fx-border-width: 1px;
+    -fx-background-radius: 3px;
+    -fx-border-radius: 3px;
+    -fx-cursor: hand;
+}
+
+.hardware-fader-cap:hover,
+.hardware-fader-cap.dragging {
+    -fx-background-color: linear-gradient(to bottom, #474747 0%, #2A2A2A 44%, #202020 56%, #3B3B3B 100%);
+    -fx-border-color: #737373 #1A1A1A #101010 #383838;
+}
+
+.hardware-fader-grip-groove {
+    -fx-background-color: #101010;
+    -fx-border-color: transparent transparent #484848 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.hardware-fader-center-line {
+    -fx-background-color: #F3F4F6;
+}
+
+.hardware-fader-cap.dragging .hardware-fader-center-line {
+    -fx-background-color: #38BDF8;
+}
+
+/* Daslight-5-Stil (Schwarzer Slot, dunkle umrandete Hochkant-Kappe, farbiger Mittelstrich) */
+.hardware-fader-daslight .hardware-fader-slot {
+    -fx-background-color: #09090B;
+    -fx-border-color: #242428;
+    -fx-border-width: 1px;
+    -fx-background-radius: 3px;
+    -fx-border-radius: 3px;
+    -fx-effect: null;
+}
+
+.hardware-fader-daslight .hardware-fader-cap {
+    -fx-background-color: #1A1A1E;
+    -fx-border-color: #71717A;
+    -fx-border-width: 1px;
+    -fx-background-radius: 4px;
+    -fx-border-radius: 4px;
+    -fx-effect: null;
+}
+
+.hardware-fader-daslight .hardware-fader-cap:hover {
+    -fx-background-color: #1A1A1E;
+    -fx-border-color: #71717A;
+}
+
+.hardware-fader-daslight .hardware-fader-cap.dragging {
+    -fx-background-color: #222228;
+    -fx-border-color: #38BDF8;
+}
+
+.hardware-fader-daslight .hardware-fader-center-line {
+    -fx-background-color: #A1A1AA;
+    -fx-background-radius: 1px;
+}
+
+.hardware-fader-daslight .hardware-fader-cap.dragging .hardware-fader-center-line {
+    -fx-background-color: #38BDF8;
 }
 

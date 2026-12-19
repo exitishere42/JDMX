@@ -13,6 +13,8 @@ import de.exit.jdmx.service.MatrixService;
 import de.exit.jdmx.service.MidiInputService;
 import de.exit.jdmx.service.ProjectExplorerService;
 import de.exit.jdmx.service.SceneService;
+import de.exit.jdmx.ui.component.HardwareEncoder;
+import de.exit.jdmx.ui.component.HardwareFader;
 import de.exit.jdmx.ui.icon.LucideIcon;
 import de.exit.jdmx.ui.stage.ProjectExplorerView;
 import de.exit.jdmx.ui.theme.StudioTheme;
@@ -80,6 +82,9 @@ public class MatrixWorkspaceView extends SplitPane {
     private final List<VBox> faderNodes = new ArrayList<>();
     private final Set<String> faderAnchors = new HashSet<>();
     private final Map<String, String> faderLabels = new HashMap<>();
+    private final List<VBox> encoderNodes = new ArrayList<>();
+    private final Set<String> encoderAnchors = new HashSet<>();
+    private final Map<String, String> encoderLabels = new HashMap<>();
     private final ProjectExplorerView projectExplorerView;
     private final Button btnExpandProjectExplorer;
 
@@ -290,6 +295,7 @@ public class MatrixWorkspaceView extends SplitPane {
         slotNodes.clear();
         assignedButtons.clear();
         faderNodes.clear();
+        encoderNodes.clear();
 
         for (int row = 0; row < currentRows; row++) {
             for (int col = 0; col < currentCols; col++) {
@@ -302,6 +308,12 @@ public class MatrixWorkspaceView extends SplitPane {
                 }
                 if (row > 0 && faderAnchors.contains(key(row - 1, col))) {
                     // Untere Hälfte eines bereits gerenderten 2-Slot-Faders überspringen
+                    continue;
+                }
+                if (encoderAnchors.contains(topKey)) {
+                    VBox encoderCard = createEncoderCard(row, col, encoderLabels.getOrDefault(topKey, I18n.get("matrix.encoder.default_name")));
+                    encoderNodes.add(encoderCard);
+                    slotGrid.add(encoderCard, col, row);
                     continue;
                 }
 
@@ -328,6 +340,8 @@ public class MatrixWorkspaceView extends SplitPane {
                             menu.setFaderCreateEnabled(canCreateFaderAt(targetRow, targetCol));
                             menu.setOnCreateFaderRequested(() ->
                                     createFaderAtSlot(targetRow, targetCol, I18n.get("matrix.fader.default_name")));
+                            menu.setOnCreateEncoderRequested(() ->
+                                    createEncoderAtSlot(targetRow, targetCol, I18n.get("matrix.encoder.default_name")));
                             menu.showMenu(slotOutline.getScene().getWindow(), e.getScreenX(), e.getScreenY());
                         }
                         e.consume();
@@ -362,6 +376,7 @@ public class MatrixWorkspaceView extends SplitPane {
                 menu.setMode(MatrixButtonContextMenu.Mode.BUTTON);
                 menu.setFaderCreateEnabled(canCreateFaderAt(row, col));
                 menu.setOnCreateFaderRequested(() -> createFaderAtSlot(row, col, def.name()));
+                menu.setOnCreateEncoderRequested(() -> createEncoderAtSlot(row, col, def.name()));
                 menu.setOnMidiLearnRequested(() ->
                         midiInputService.startLearn(def.index(), binding ->
                                 javafx.application.Platform.runLater(menu::markMidiLearned)));
@@ -377,7 +392,7 @@ public class MatrixWorkspaceView extends SplitPane {
 
     private VBox createFaderCard(int topRow, int col, String title) {
         double faderHeight = BUTTON_SIZE * 2 + GRID_GAP;
-        VBox card = new VBox(6);
+        VBox card = new VBox(4);
         card.setPrefSize(BUTTON_SIZE, faderHeight);
         card.setMinSize(BUTTON_SIZE, faderHeight);
         card.setMaxSize(BUTTON_SIZE, faderHeight);
@@ -388,23 +403,61 @@ public class MatrixWorkspaceView extends SplitPane {
         lblTitle.setStyle("-fx-text-fill: #E5E7EB; -fx-font-size: 11px; -fx-font-weight: bold;");
         lblTitle.setMaxWidth(BUTTON_SIZE - 12);
 
-        Slider slider = new Slider(0, 255, 0);
-        slider.setOrientation(Orientation.VERTICAL);
-        slider.getStyleClass().add("control-dock-slider");
-        VBox.setVgrow(slider, Priority.ALWAYS);
+        HardwareFader hardwareFader = new HardwareFader();
+        hardwareFader.setPrefSize(56, faderHeight - 48);
+        hardwareFader.setMinSize(44, 100);
+        VBox.setVgrow(hardwareFader, Priority.ALWAYS);
 
         Label lblValue = new Label("0");
         lblValue.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 11px; -fx-font-weight: bold;");
-        slider.valueProperty().addListener((obs, oldV, newV) ->
-                lblValue.setText(String.valueOf(Math.round(newV.doubleValue()))));
+        hardwareFader.valueProperty().addListener((obs, oldV, newV) ->
+                lblValue.setText(String.valueOf(newV.intValue())));
 
-        card.getChildren().addAll(lblTitle, slider, lblValue);
+        card.getChildren().addAll(lblTitle, hardwareFader, lblValue);
 
         card.setOnContextMenuRequested(e -> {
             if (card.getScene() != null && card.getScene().getWindow() != null) {
                 MatrixButtonContextMenu menu = new MatrixButtonContextMenu();
                 menu.setMode(MatrixButtonContextMenu.Mode.FADER);
                 menu.setOnDeleteRequested(() -> clearFaderAtSlot(topRow, col));
+                menu.showMenu(card.getScene().getWindow(), e.getScreenX(), e.getScreenY());
+            }
+            e.consume();
+        });
+
+        return card;
+    }
+
+    private VBox createEncoderCard(int row, int col, String title) {
+        VBox card = new VBox(2);
+        card.setPrefSize(BUTTON_SIZE, BUTTON_SIZE);
+        card.setMinSize(BUTTON_SIZE, BUTTON_SIZE);
+        card.setMaxSize(BUTTON_SIZE, BUTTON_SIZE);
+        card.setAlignment(Pos.CENTER);
+        card.getStyleClass().add("matrix-encoder-card");
+
+        Label lblTitle = new Label(title);
+        lblTitle.setStyle("-fx-text-fill: #E5E7EB; -fx-font-size: 10px; -fx-font-weight: bold;");
+        lblTitle.setMaxWidth(BUTTON_SIZE - 12);
+
+        HardwareEncoder hardwareEncoder = new HardwareEncoder();
+        hardwareEncoder.setPrefSize(54, 54);
+        hardwareEncoder.setMinSize(48, 48);
+        hardwareEncoder.setMaxSize(54, 54);
+        hardwareEncoder.setAccentColor(Color.web("#38BDF8"));
+
+        Label lblValue = new Label("0");
+        lblValue.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 10px; -fx-font-weight: bold;");
+        hardwareEncoder.valueProperty().addListener((obs, oldV, newV) ->
+                lblValue.setText(String.valueOf(newV.intValue())));
+
+        card.getChildren().addAll(lblTitle, hardwareEncoder, lblValue);
+
+        card.setOnContextMenuRequested(e -> {
+            if (card.getScene() != null && card.getScene().getWindow() != null) {
+                MatrixButtonContextMenu menu = new MatrixButtonContextMenu();
+                menu.setMode(MatrixButtonContextMenu.Mode.FADER);
+                menu.setOnDeleteRequested(() -> clearEncoderAtSlot(row, col));
                 menu.showMenu(card.getScene().getWindow(), e.getScreenX(), e.getScreenY());
             }
             e.consume();
@@ -475,6 +528,48 @@ public class MatrixWorkspaceView extends SplitPane {
      */
     public List<VBox> getFaderNodes() {
         return Collections.unmodifiableList(faderNodes);
+    }
+
+    /**
+     * Erstellt einen 1×1-Encoder an der angegebenen Position.
+     *
+     * @param row   Zeilenposition
+     * @param col   Spaltenposition
+     * @param label Beschriftung des Encoders
+     */
+    public void createEncoderAtSlot(int row, int col, String label) {
+        if (row < 0 || col < 0) {
+            return;
+        }
+        int cols = Math.max(1, currentCols);
+        matrixService.clearButton(row * cols + col);
+
+        String anchorKey = key(row, col);
+        encoderAnchors.add(anchorKey);
+        encoderLabels.put(anchorKey, (label != null && !label.isBlank()) ? label : I18n.get("matrix.encoder.default_name"));
+        rebuildGridCells();
+    }
+
+    /**
+     * Entfernt einen 1×1-Encoder an der angegebenen Position.
+     *
+     * @param row Zeilenposition
+     * @param col Spaltenposition
+     */
+    public void clearEncoderAtSlot(int row, int col) {
+        String anchorKey = key(row, col);
+        encoderAnchors.remove(anchorKey);
+        encoderLabels.remove(anchorKey);
+        rebuildGridCells();
+    }
+
+    /**
+     * Gibt eine unveränderliche Liste aller gerenderten Encoder-Karten zurück.
+     *
+     * @return Liste der {@link VBox}-Encoder
+     */
+    public List<VBox> getEncoderNodes() {
+        return Collections.unmodifiableList(encoderNodes);
     }
 
     private void updateActiveButtonStyles() {

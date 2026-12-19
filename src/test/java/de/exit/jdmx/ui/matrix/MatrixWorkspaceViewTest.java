@@ -229,4 +229,29 @@ class MatrixWorkspaceViewTest {
         assertThat(workspace.getFaderNodes()).isEmpty();
         assertThat(workspace.getSlotNodes()).hasSize(8);
     }
+
+    @Test
+    @DisplayName("Encoder erstellen belegt genau einen 1x1-Slot (auch in Reihe 0) und nutzt HardwareEncoder")
+    void testCreateEncoderOnSingleSlot() {
+        DmxService dmxService = Mockito.mock(DmxService.class);
+        SceneService sceneService = Mockito.mock(SceneService.class);
+        ChaserService chaserService = Mockito.mock(ChaserService.class);
+        ProjectExplorerService explorerService = new ProjectExplorerService();
+        MatrixService matrixService = new MatrixService(dmxService, sceneService, chaserService);
+
+        MatrixWorkspaceView workspace = new MatrixWorkspaceView(matrixService, explorerService);
+        workspace.updateSlotGridForSize(500.0, 300.0);
+
+        // Encoder darf auch in Reihe 0 erstellt werden und belegt nur 1x1
+        workspace.createEncoderAtSlot(0, 1, "Pan");
+        assertThat(workspace.getEncoderNodes()).hasSize(1);
+        assertThat(workspace.getSlotNodes()).hasSize(7); // 8 Slots - 1 belegter = 7 leere Outlines
+        assertThat(workspace.getEncoderNodes().getFirst().getPrefWidth()).isEqualTo(MatrixWorkspaceView.BUTTON_SIZE);
+        assertThat(workspace.getEncoderNodes().getFirst().getPrefHeight()).isEqualTo(MatrixWorkspaceView.BUTTON_SIZE);
+
+        // Löschen gibt den 1x1-Slot wieder frei
+        workspace.clearEncoderAtSlot(0, 1);
+        assertThat(workspace.getEncoderNodes()).isEmpty();
+        assertThat(workspace.getSlotNodes()).hasSize(8);
+    }
 }

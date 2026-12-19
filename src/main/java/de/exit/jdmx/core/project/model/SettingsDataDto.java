@@ -1,6 +1,7 @@
 package de.exit.jdmx.core.project.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import de.exit.jdmx.core.model.FaderDesign;
 import de.exit.jdmx.core.model.UpdateChannel;
 
 import java.io.File;
@@ -19,6 +20,7 @@ import java.util.Map;
  * @param discordBotToken  Optionaler Discord-Bot-Token für direkten Support- und Feedback-Versand
  * @param discordRecipientUserId Optionale Discord-Benutzer-ID des Empfängers für Direktnachrichten
  * @param updateChannel    Aktiver Update-Kanal (RELEASE oder SNAPSHOT)
+ * @param faderDesign      Visuelles Fader-Design im LightDesk (HARDWARE oder MODERN)
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record SettingsDataDto(
@@ -31,7 +33,8 @@ public record SettingsDataDto(
         double uiScale,
         String discordBotToken,
         String discordRecipientUserId,
-        UpdateChannel updateChannel
+        UpdateChannel updateChannel,
+        FaderDesign faderDesign
 ) {
     /** Standardmäßige Skalierung (100%). */
     public static final double DEFAULT_UI_SCALE = 1.0;
@@ -52,6 +55,16 @@ public record SettingsDataDto(
         if (updateChannel == null) {
             updateChannel = UpdateChannel.RELEASE;
         }
+        if (faderDesign == null) {
+            faderDesign = FaderDesign.HARDWARE;
+        }
+    }
+
+    /**
+     * Überladener Konstruktor für Abwärtskompatibilität ohne faderDesign.
+     */
+    public SettingsDataDto(String language, boolean fullscreen, boolean confirmExit, String autoSaveInterval, String defaultFolder, Map<String, String> shortcuts, double uiScale, String discordBotToken, String discordRecipientUserId, UpdateChannel updateChannel) {
+        this(language, fullscreen, confirmExit, autoSaveInterval, defaultFolder, shortcuts, uiScale, discordBotToken, discordRecipientUserId, updateChannel, FaderDesign.HARDWARE);
     }
 
     /**
@@ -89,7 +102,8 @@ public record SettingsDataDto(
                 DEFAULT_UI_SCALE,
                 "",
                 "",
-                UpdateChannel.RELEASE
+                UpdateChannel.RELEASE,
+                FaderDesign.HARDWARE
         );
     }
 }
