@@ -36,6 +36,7 @@ public class SceneService implements AutoCloseable {
     private ScheduledFuture<?> activeFadeTask;
     private final List<Runnable> changeListeners = new CopyOnWriteArrayList<>();
     private final List<Consumer<String>> sceneAppliedListeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<String>> sceneDeactivatedListeners = new CopyOnWriteArrayList<>();
 
     public SceneService(DmxService dmxService) {
         this.dmxService = Objects.requireNonNull(dmxService, "dmxService must not be null");
@@ -226,6 +227,17 @@ public class SceneService implements AutoCloseable {
         }
     }
 
+    /**
+     * Registriert einen Listener, der benachrichtigt wird, sobald eine Szene deaktiviert wird.
+     *
+     * @param listener Callback mit der {@code sceneId}
+     */
+    public void addSceneDeactivatedListener(Consumer<String> listener) {
+        if (listener != null) {
+            sceneDeactivatedListeners.add(listener);
+        }
+    }
+
     public void applyScene(SceneDefinition scene, int fadeMs) {
         if (scene == null) return;
         for (Consumer<String> listener : sceneAppliedListeners) {
@@ -313,6 +325,9 @@ public class SceneService implements AutoCloseable {
      */
     public void deactivateScene(SceneDefinition scene, int fadeMs) {
         if (scene == null) return;
+        for (Consumer<String> listener : sceneDeactivatedListeners) {
+            listener.accept(scene.getId());
+        }
 
         Map<Integer, Map<Integer, Integer>> targetChannels = scene.getChannelValues();
         if (targetChannels.isEmpty()) return;

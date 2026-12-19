@@ -201,34 +201,38 @@ public class MatrixWorkspaceView extends SplitPane {
                     }
                 }));
 
-        // Wenn eine Szene (z. B. durch die Show-Timeline) aktiviert wird, zugehörige Matrix-Fader/Encoder hochziehen
+        // Wenn eine Szene (z. B. durch die Show-Timeline) aktiviert/deaktiviert wird, zugehörige Matrix-Fader/Encoder synchronisieren
         if (sceneService != null) {
             sceneService.addSceneAppliedListener(sceneId ->
-                    javafx.application.Platform.runLater(() -> syncControlsForAppliedScene(sceneId)));
+                    javafx.application.Platform.runLater(() -> syncControlsForSceneLevel(sceneId, 255)));
+            sceneService.addSceneDeactivatedListener(sceneId ->
+                    javafx.application.Platform.runLater(() -> syncControlsForSceneLevel(sceneId, 0)));
         }
     }
 
     /**
-     * Zieht alle Matrix-Fader und -Encoder, denen die angegebene Szene zugewiesen ist, auf 255 hoch.
+     * Setzt alle Matrix-Fader und -Encoder, denen die angegebene Szene zugewiesen ist, auf den gewünschten Wert (0 oder 255).
      *
-     * @param sceneId die ID der aktivierten Szene
+     * @param sceneId die ID der Szene
+     * @param level   der Zielwert (z. B. {@code 255} beim Aktivieren, {@code 0} beim Beenden)
      */
-    public void syncControlsForAppliedScene(String sceneId) {
+    public void syncControlsForSceneLevel(String sceneId, int level) {
         if (sceneId == null) {
             return;
         }
+        int clamped = Math.max(0, Math.min(255, level));
         for (MatrixButtonDefinition def : matrixService.getGrid().getButtons().values()) {
             if (def.targetType() == MatrixTargetType.SCENE && sceneId.equals(def.targetId())) {
                 MatrixFaderCanvas fc = faderControls.get(def.index());
                 if (fc != null) {
                     fc.getProperties().put("fromTimeline", Boolean.TRUE);
-                    fc.setValue(255);
+                    fc.setValue(clamped);
                     fc.getProperties().remove("fromTimeline");
-                    midiInputService.sendMotorFaderValue(def.index(), 255);
+                    midiInputService.sendMotorFaderValue(def.index(), clamped);
                 }
                 HardwareEncoder enc = encoderControls.get(def.index());
                 if (enc != null) {
-                    enc.setValue(255);
+                    enc.setValue(clamped);
                 }
             }
         }

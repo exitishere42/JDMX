@@ -272,7 +272,7 @@ class MatrixWorkspaceViewTest {
         explorerService.addItem(sceneItem);
         workspace.assignExplorerItemToSlot(1, 0, sceneItem);
 
-        workspace.syncControlsForAppliedScene("scene-1");
+        workspace.syncControlsForSceneLevel("scene-1", 255);
 
         MatrixFaderCanvas fader = workspace.getFaderNodes().getFirst().getChildren().stream()
                 .filter(n -> n instanceof MatrixFaderCanvas)
@@ -280,5 +280,8 @@ class MatrixWorkspaceViewTest {
                 .findFirst()
                 .orElseThrow();
         assertThat(fader.getValue()).isEqualTo(255);
+
+        workspace.syncControlsForSceneLevel("scene-1", 0);
+        assertThat(fader.getValue()).isEqualTo(0);
     }
 }
