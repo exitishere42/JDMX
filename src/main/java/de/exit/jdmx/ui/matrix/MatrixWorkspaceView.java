@@ -392,20 +392,16 @@ public class MatrixWorkspaceView extends SplitPane {
 
     private VBox createFaderCard(int topRow, int col, String title) {
         double faderHeight = BUTTON_SIZE * 2 + GRID_GAP;
-        VBox card = new VBox(4);
+        VBox card = new VBox(2);
         card.setPrefSize(BUTTON_SIZE, faderHeight);
         card.setMinSize(BUTTON_SIZE, faderHeight);
         card.setMaxSize(BUTTON_SIZE, faderHeight);
         card.setAlignment(Pos.CENTER);
         card.getStyleClass().add("matrix-fader-card");
 
-        Label lblTitle = new Label(title);
-        lblTitle.setStyle("-fx-text-fill: #E5E7EB; -fx-font-size: 11px; -fx-font-weight: bold;");
-        lblTitle.setMaxWidth(BUTTON_SIZE - 12);
-
         HardwareFader hardwareFader = new HardwareFader();
-        hardwareFader.setPrefSize(56, faderHeight - 48);
-        hardwareFader.setMinSize(44, 100);
+        hardwareFader.setPrefSize(BUTTON_SIZE - 12, faderHeight - 28);
+        hardwareFader.setMinSize(44, 140);
         VBox.setVgrow(hardwareFader, Priority.ALWAYS);
 
         Label lblValue = new Label("0");
@@ -413,7 +409,7 @@ public class MatrixWorkspaceView extends SplitPane {
         hardwareFader.valueProperty().addListener((obs, oldV, newV) ->
                 lblValue.setText(String.valueOf(newV.intValue())));
 
-        card.getChildren().addAll(lblTitle, hardwareFader, lblValue);
+        card.getChildren().addAll(hardwareFader, lblValue);
 
         card.setOnContextMenuRequested(e -> {
             if (card.getScene() != null && card.getScene().getWindow() != null) {
@@ -429,21 +425,17 @@ public class MatrixWorkspaceView extends SplitPane {
     }
 
     private VBox createEncoderCard(int row, int col, String title) {
-        VBox card = new VBox(2);
+        VBox card = new VBox(1);
         card.setPrefSize(BUTTON_SIZE, BUTTON_SIZE);
         card.setMinSize(BUTTON_SIZE, BUTTON_SIZE);
         card.setMaxSize(BUTTON_SIZE, BUTTON_SIZE);
         card.setAlignment(Pos.CENTER);
         card.getStyleClass().add("matrix-encoder-card");
 
-        Label lblTitle = new Label(title);
-        lblTitle.setStyle("-fx-text-fill: #E5E7EB; -fx-font-size: 10px; -fx-font-weight: bold;");
-        lblTitle.setMaxWidth(BUTTON_SIZE - 12);
-
         HardwareEncoder hardwareEncoder = new HardwareEncoder();
-        hardwareEncoder.setPrefSize(54, 54);
-        hardwareEncoder.setMinSize(48, 48);
-        hardwareEncoder.setMaxSize(54, 54);
+        hardwareEncoder.setPrefSize(68, 68);
+        hardwareEncoder.setMinSize(64, 64);
+        hardwareEncoder.setMaxSize(68, 68);
         hardwareEncoder.setAccentColor(Color.web("#38BDF8"));
 
         Label lblValue = new Label("0");
@@ -451,7 +443,7 @@ public class MatrixWorkspaceView extends SplitPane {
         hardwareEncoder.valueProperty().addListener((obs, oldV, newV) ->
                 lblValue.setText(String.valueOf(newV.intValue())));
 
-        card.getChildren().addAll(lblTitle, hardwareEncoder, lblValue);
+        card.getChildren().addAll(hardwareEncoder, lblValue);
 
         card.setOnContextMenuRequested(e -> {
             if (card.getScene() != null && card.getScene().getWindow() != null) {

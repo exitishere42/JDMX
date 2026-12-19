@@ -707,7 +707,7 @@ public class CanvasDeskView extends VBox {
     private void renderHardwareFaderChannel(GraphicsContext gc, int channelNum, double colCenterX,
             double trackTop, double trackBottom, double trackH, int val) {
         double slotW = 7.5;
-        double fillW = 4.0;
+        double fillW = slotW;
         double knobW = getKnobWidth();
         double knobH = getKnobHeight();
         double knobCenterY = getKnobCenterY(val);
@@ -717,10 +717,10 @@ public class CanvasDeskView extends VBox {
         gc.setFill(Color.web("#121212"));
         gc.fillRoundRect(colCenterX - slotW / 2.0, trackTop, slotW, trackH, 3, 3);
 
-        // 2. Aktive Fill-Linie unterhalb der Kappe
+        // 2. Aktive Fill-Linie unterhalb der Kappe (exakt so dick wie der Slot)
         if (val > 0 && trackBottom > knobCenterY) {
             gc.setFill(Color.web("#38BDF8", 0.78));
-            gc.fillRect(colCenterX - fillW / 2.0, knobCenterY, fillW, trackBottom - knobCenterY);
+            gc.fillRoundRect(colCenterX - fillW / 2.0, knobCenterY, fillW, trackBottom - knobCenterY, 3, 3);
         }
 
         // 3. Control Knob (Hardware oder Modern)
