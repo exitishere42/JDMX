@@ -14,7 +14,6 @@ import de.exit.jdmx.service.MidiInputService;
 import de.exit.jdmx.service.ProjectExplorerService;
 import de.exit.jdmx.service.SceneService;
 import de.exit.jdmx.ui.component.HardwareEncoder;
-import de.exit.jdmx.ui.component.HardwareFader;
 import de.exit.jdmx.ui.icon.LucideIcon;
 import de.exit.jdmx.ui.stage.ProjectExplorerView;
 import de.exit.jdmx.ui.theme.StudioTheme;
@@ -399,17 +398,15 @@ public class MatrixWorkspaceView extends SplitPane {
         card.setAlignment(Pos.CENTER);
         card.getStyleClass().add("matrix-fader-card");
 
-        HardwareFader hardwareFader = new HardwareFader();
-        hardwareFader.setPrefSize(BUTTON_SIZE - 12, faderHeight - 28);
-        hardwareFader.setMinSize(44, 140);
-        VBox.setVgrow(hardwareFader, Priority.ALWAYS);
+        MatrixFaderCanvas faderCanvas = new MatrixFaderCanvas(BUTTON_SIZE - 12, faderHeight - 28);
+        VBox.setVgrow(faderCanvas, Priority.ALWAYS);
 
         Label lblValue = new Label("0");
         lblValue.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 11px; -fx-font-weight: bold;");
-        hardwareFader.valueProperty().addListener((obs, oldV, newV) ->
+        faderCanvas.valueProperty().addListener((obs, oldV, newV) ->
                 lblValue.setText(String.valueOf(newV.intValue())));
 
-        card.getChildren().addAll(hardwareFader, lblValue);
+        card.getChildren().addAll(faderCanvas, lblValue);
 
         card.setOnContextMenuRequested(e -> {
             if (card.getScene() != null && card.getScene().getWindow() != null) {
