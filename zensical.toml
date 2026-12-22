@@ -1,0 +1,78 @@
+[project]
+site_name = "jdmx"
+site_description = "Modular Desktop DMX512 Lighting Controller & Real-Time Stage Visualizer"
+site_url = "https://exitishere42.github.io/JDMX/"
+repo_url = "https://github.com/exitishere42/JDMX"
+repo_name = "exitishere42/JDMX"
+edit_uri = "edit/main/docs/"
+copyright = "Copyright &copy; 2026 exitishere42"
+
+nav = [
+  { Home = "index.md" },
+  { "Getting Started" = [
+    { Installation = "getting-started/installation.md" },
+    { "Quick Start" = "getting-started/quickstart.md" },
+  ]},
+  { "User Guide" = [
+    { "DMX Hardware Output" = "guide/hardware-output.md" },
+    { "I/O Patch & Universes" = "guide/io-patch.md" },
+  ]},
+  { "Developer Guide" = [
+    { Onboarding = "dev/onboarding.md" },
+    { "How-To Recipes" = "dev/howto.md" },
+    { Architecture = "dev/architecture.md" },
+    { "Code Map" = "dev/code-map.md" },
+  ]},
+  { Changelog = "changelog.md" },
+  { "Deutsch" = [
+    { Startseite = "de/index.md" },
+    { "Entwickler-Guide" = [
+      { Onboarding = "de/dev/onboarding.md" },
+      { "How-To Rezepte" = "de/dev/howto.md" },
+      { Architektur = "de/dev/architecture.md" },
+      { "Code-Landkarte" = "de/dev/code-map.md" },
+    ]},
+  ]},
+]
+
+[project.theme]
+language = "en"
+features = [
+  "navigation.tabs",
+  "navigation.sections",
+  "navigation.top",
+  "navigation.footer",
+  "search.suggest",
+  "search.highlight",
+  "content.code.copy",
+  "content.action.edit",
+]
+
+[[project.theme.palette]]
+scheme = "slate"
+primary = "amber"
+accent = "amber"
+toggle = { icon = "lucide/sun", name = "Switch to light mode" }
+
+[[project.theme.palette]]
+scheme = "default"
+primary = "amber"
+accent = "amber"
+toggle = { icon = "lucide/moon", name = "Switch to dark mode" }
+
+[project.extra]
+alternate = [
+  { path = "", name = "English", lang = "en" },
+  { path = "de/", name = "Deutsch", lang = "de" },
+]
+
+[project.markdown_extensions]
+admonition = {}
+tables = {}
+toc = { permalink = true }
+pymdownx.highlight = { anchor_linenums = true }
+pymdownx.inlinehilite = {}
+pymdownx.superfences = { custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]}
+pymdownx.tabbed = { alternate_style = true }

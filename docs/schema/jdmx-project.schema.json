@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jdmx.exit.de/schema/jdmx-project.schema.json",
+  "title": "JDMX Project File (*.jdmx)",
+  "description": "Authoritative specification for JDMX project files (*.jdmx), mapped 1:1 to de.exit.jdmx.core.project.model.*. Encoding: UTF-8 without BOM, LF line endings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "projectName",
+    "savedAt",
+    "universes",
+    "fixtures",
+    "groups",
+    "scenes",
+    "chasers",
+    "settings",
+    "matrixButtons",
+    "timeline"
+  ],
+  "properties": {
+    "version": { "type": "string", "minLength": 1 },
+    "projectName": { "type": "string" },
+    "savedAt": { "type": "string", "minLength": 1 },
+    "universes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/UniverseDataDto" }
+    },
+    "fixtures": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/FixtureDataDto" }
+    },
+    "groups": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/GroupDataDto" }
+    },
+    "scenes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/SceneDataDto" }
+    },
+    "chasers": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/ChaserDataDto" }
+    },
+    "settings": { "$ref": "#/$defs/SettingsDataDto" },
+    "matrixButtons": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/MatrixButtonDataDto" }
+    },
+    "timeline": { "$ref": "#/$defs/TimelineDataDto" },
+    "masterBpm": { "type": ["integer", "null"], "minimum": 1, "maximum": 300 }
+  },
+  "$defs": {
+    "UniverseDataDto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "universeIndex",
+        "inputSource",
+        "outputTarget",
+        "artNetIp",
+        "artNetUniverse",
+        "artNetSubnet",
+        "artNetNet"
+      ],
+      "properties": {
+        "universeIndex": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "inputSource": { "type": "string" },
+        "outputTarget": { "type": "string" },
+        "artNetIp": { "type": "string" },
+        "artNetUniverse": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "artNetSubnet": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "artNetNet": { "type": "integer", "minimum": 0, "maximum": 127 }
+      }
+    },
+    "FixtureDataDto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "definitionId",
+        "manufacturer",
+        "model",
+        "modeName",
+        "universe",
+        "startAddress",
+        "stageX",
+        "stageY"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "definitionId": { "type": "string" },
+        "manufacturer": { "type": "string" },
+        "model": { "type": "string" },
+        "modeName": { "type": "string" },
+        "universe": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "startAddress": { "type": "integer", "minimum": 1, "maximum": 512 },
+        "stageX": { "type": "number" },
+        "stageY": { "type": "number" }
+      }
+    },
+    "GroupDataDto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "fixtureIds"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "fixtureIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "SceneDataDto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "fadeTimeMs", "channelValues"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "fadeTimeMs": { "type": "integer", "minimum": 0 },
+        "channelValues": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            }
+          }
+        }
+      }
+    },
+    "ChaserDataDto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "bpm", "direction", "steps"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "bpm": { "type": "number", "minimum": 0 },
+        "direction": { "type": "string" },
+        "steps": { "type": "array", "items": { "type": "object" } }
+      }
+    },
+    "SettingsDataDto": {
+      "type": "object",
+      "required": ["language", "fullscreen", "confirmExit", "autoSaveInterval", "defaultFolder"],
+      "properties": {
+        "language": { "type": "string" },
+        "fullscreen": { "type": "boolean" },
+        "confirmExit": { "type": "boolean" },
+        "autoSaveInterval": { "type": "string" },
+        "defaultFolder": { "type": "string" },
+        "shortcuts": { "type": ["object", "null"] },
+        "uiScale": { "type": "number" },
+        "discordBotToken": { "type": ["string", "null"] },
+        "discordRecipientUserId": { "type": ["string", "null"] },
+        "updateChannel": { "type": ["string", "null"] },
+        "faderDesign": { "type": ["string", "null"] }
+      }
+    },
+    "MatrixButtonDataDto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "row",
+        "col",
+        "name",
+        "color",
+        "targetType",
+        "targetId",
+        "triggerMode",
+        "controlType"
+      ],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "row": { "type": "integer", "minimum": 0 },
+        "col": { "type": "integer", "minimum": 0 },
+        "name": { "type": "string" },
+        "color": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["NONE", "SCENE", "CHASER", "GROUP", "FIXTURE"] },
+        "targetId": { "type": ["string", "null"] },
+        "triggerMode": { "type": "string", "enum": ["TOGGLE", "FLASH", "SOLO"] },
+        "controlType": { "type": ["string", "null"], "enum": ["BUTTON", "FADER", "ENCODER", null] },
+        "midiIsControlChange": { "type": ["boolean", "null"] },
+        "midiChannel": { "type": ["integer", "null"], "minimum": 0, "maximum": 15 },
+        "midiData1": { "type": ["integer", "null"], "minimum": 0, "maximum": 127 },
+        "midiInverted": { "type": ["boolean", "null"] },
+        "midiMotorFader": { "type": ["boolean", "null"] }
+      }
+    },
+    "TimelineDataDto": {
+      "type": "object",
+      "properties": {
+        "importedSongPaths": { "type": ["array", "null"], "items": { "type": "string" } },
+        "activeSongPath": { "type": ["string", "null"] },
+        "gridSnap": { "type": ["string", "null"] },
+        "tracks": { "type": ["array", "null"], "items": { "type": "object" } }
+      }
+    }
+  }
+}

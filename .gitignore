@@ -43,3 +43,7 @@ AGENTS.md
 GEMINI.md
 .agents/
 .gemini/
+
+# Zensical docs build
+site/
+
