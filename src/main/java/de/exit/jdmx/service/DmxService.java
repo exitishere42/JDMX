@@ -180,6 +180,7 @@ public class DmxService implements AutoCloseable {
      * @param value         DMX-Wert (0 bis 255)
      */
     private volatile boolean suppressAutoSend = false;
+    private final java.util.concurrent.ConcurrentHashMap<Integer, Long> lastAsyncSendNanos = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * Aktiviert oder deaktiviert das automatische Sofort-Senden bei Einzel-Updates (z. B. für 40-Hz-Batch-Loops).
@@ -542,6 +543,12 @@ public class DmxService implements AutoCloseable {
      * @param universeIndex Index des Universums (0 bis 3)
      */
     public void sendUniverseAsync(int universeIndex) {
+        long now = System.nanoTime();
+        Long prev = lastAsyncSendNanos.get(universeIndex);
+        if (prev != null && (now - prev) < 15_000_000L) {
+            return;
+        }
+        lastAsyncSendNanos.put(universeIndex, now);
         frameLoopExecutor.execute(() -> {
             try {
                 sendUniverse(universeIndex);
