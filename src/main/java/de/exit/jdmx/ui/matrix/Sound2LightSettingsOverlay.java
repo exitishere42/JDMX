@@ -222,9 +222,12 @@ public class Sound2LightSettingsOverlay extends VBox {
     private HBox createGroupProfileRow(ExplorerItem group) {
         GroupProfile p = group.getSound2LightProfile();
 
+        CheckBox enabledBox = createStyledCheckBox("", group.isSound2LightEnabled());
+        enabledBox.setTooltip(new Tooltip("Gruppe aktiv / komplett ausschalten"));
+
         Label nameLbl = new Label(group.getName());
-        nameLbl.setMinWidth(100);
-        nameLbl.setMaxWidth(100);
+        nameLbl.setMinWidth(95);
+        nameLbl.setMaxWidth(95);
         nameLbl.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #E4E4E7;");
 
         ComboBox<GroupProfile.ColorRole> colorBox = new ComboBox<>();
@@ -243,6 +246,18 @@ public class Sound2LightSettingsOverlay extends VBox {
         CheckBox invTilt = createStyledCheckBox("Tilt", p.invertTilt());
         CheckBox allowStrobe = createStyledCheckBox("Strobe", p.allowStrobe());
 
+        HBox controlsBox = new HBox(8, colorBox, dimmerBox, phaseBox, invPan, invTilt, allowStrobe);
+        controlsBox.setAlignment(Pos.CENTER_LEFT);
+        controlsBox.setDisable(!group.isSound2LightEnabled());
+
+        enabledBox.setOnAction(e -> {
+            boolean active = enabledBox.isSelected();
+            group.setSound2LightEnabled(active);
+            controlsBox.setDisable(!active);
+            nameLbl.setOpacity(active ? 1.0 : 0.45);
+        });
+        nameLbl.setOpacity(group.isSound2LightEnabled() ? 1.0 : 0.45);
+
         Runnable saveProfile = () -> group.setSound2LightProfile(new GroupProfile(
                 colorBox.getValue(),
                 dimmerBox.getValue(),
@@ -259,7 +274,7 @@ public class Sound2LightSettingsOverlay extends VBox {
         invTilt.setOnAction(e -> saveProfile.run());
         allowStrobe.setOnAction(e -> saveProfile.run());
 
-        HBox row = new HBox(8, nameLbl, colorBox, dimmerBox, phaseBox, invPan, invTilt, allowStrobe);
+        HBox row = new HBox(8, enabledBox, nameLbl, controlsBox);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPadding(new Insets(6, 8, 6, 8));
         row.setStyle("-fx-background-color: #27272A; -fx-background-radius: 4;");

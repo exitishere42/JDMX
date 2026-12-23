@@ -166,6 +166,25 @@ public class ExplorerItem {
     }
 
     private de.exit.sound2light.api.GroupProfile sound2LightProfile = de.exit.sound2light.api.GroupProfile.defaultPrimary();
+    private boolean sound2LightEnabled = true;
+
+    /**
+     * Gibt zurück, ob diese Device Group von der Sound2Light-Engine angesteuert wird.
+     *
+     * @return {@code true}, wenn aktiv; {@code false}, wenn komplett ausgeschaltet
+     */
+    public boolean isSound2LightEnabled() {
+        return sound2LightEnabled;
+    }
+
+    /**
+     * Aktiviert oder deaktiviert die Sound2Light-Steuerung für diese Device Group komplett.
+     *
+     * @param sound2LightEnabled {@code true} für aktiv, {@code false} für komplett aus
+     */
+    public void setSound2LightEnabled(boolean sound2LightEnabled) {
+        this.sound2LightEnabled = sound2LightEnabled;
+    }
 
     /**
      * Liefert das {@link de.exit.sound2light.api.GroupProfile} dieser Device Group.

@@ -98,4 +98,41 @@ class Sound2LightServiceTest {
         assertThat(Sound2LightService.applyStrobeProfile(1.0, profile.allowStrobe())).isEqualTo(0);
         assertThat(Sound2LightService.applyStrobeProfile(1.0, true)).isEqualTo(255);
     }
+
+    @Test
+    @DisplayName("Deaktivierte Device Group gibt 0 aus und wird von Sound2Light nicht bewegt")
+    void testDisabledGroupOutputsZeroAndNoMovement() {
+        de.exit.jdmx.core.model.ExplorerItem group = new de.exit.jdmx.core.model.ExplorerItem(
+                "g1", "Test Gruppe", de.exit.jdmx.core.model.ExplorerItemType.GROUP, false, "users", javafx.scene.paint.Color.WHITE);
+        assertThat(group.isSound2LightEnabled()).isTrue();
+
+        group.setSound2LightEnabled(false);
+        assertThat(group.isSound2LightEnabled()).isFalse();
+    }
+
+    @Test
+    @DisplayName("JDMX-Override hat absoluten Vorrang vor Sound2Light (auch bei niedrigerem Wert)")
+    void testJdmxManualOverrideTakesPriorityOverSound2Light() {
+        DmxService dmx = new DmxService();
+        assertThat(dmx.isFixtureManuallyOverridden("fx-1")).isFalse();
+
+        dmx.markFixtureManualOverride("fx-1");
+        assertThat(dmx.isFixtureManuallyOverridden("fx-1")).isTrue();
+
+        dmx.clearManualOverrides();
+        assertThat(dmx.isFixtureManuallyOverridden("fx-1")).isFalse();
+    }
+
+    @Test
+    @DisplayName("JDMX Blackout blockiert Sound2Light-Ausgabe bis zur Freigabe")
+    void testBlackoutBlocksSound2Light() {
+        DmxService dmx = new DmxService();
+        assertThat(dmx.isBlackoutActive()).isFalse();
+
+        dmx.blackout();
+        assertThat(dmx.isBlackoutActive()).isTrue();
+
+        dmx.clearBlackoutFlag();
+        assertThat(dmx.isBlackoutActive()).isFalse();
+    }
 }

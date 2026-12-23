@@ -123,6 +123,10 @@ public class Sound2LightService {
     public void setEnabled(boolean active) {
         enabled.set(active);
         if (active) {
+            if (dmxService != null) {
+                dmxService.clearManualOverrides();
+                dmxService.clearBlackoutFlag();
+            }
             lastTickNanos = System.nanoTime();
             startAudioCapture();
             startDmxLoop();
@@ -544,6 +548,10 @@ public class Sound2LightService {
         if (!enabled.get() || dmxService == null || explorerService == null) {
             return;
         }
+        // JDMX Blackout hat absoluten Vorrang vor Sound2Light
+        if (dmxService.isBlackoutActive()) {
+            return;
+        }
         long now = System.nanoTime();
         double dt = (now - lastTickNanos) / 1_000_000_000.0;
         lastTickNanos = now;
@@ -583,15 +591,40 @@ public class Sound2LightService {
         double moveAlpha = Math.min(1.0, dt * 10.0);
         dmxService.setSuppressAutoSend(true);
         try {
-            for (int i = 0; i < outputs.size() && i < fixtures.size(); i++) {
-                FixtureOutput out = outputs.get(i);
-                FixtureInstance fi = fixtures.get(i);
-                de.exit.sound2light.api.GroupProfile profile = resolveGroupProfile(fi, groups);
-                applyFixtureOutput(fi, i, out, profile, dimmerAlpha, colorAlpha, moveAlpha);
-            }
+            dmxService.runAsSound2Light(() -> {
+                for (int i = 0; i < outputs.size() && i < fixtures.size(); i++) {
+                    FixtureOutput out = outputs.get(i);
+                    FixtureInstance fi = fixtures.get(i);
+                    // JDMX-Override hat absoluten Vorrang (auch bei niedrigerem Wert)
+                    if (dmxService.isFixtureManuallyOverridden(fi.getId())) {
+                        continue;
+                    }
+                    boolean groupEnabled = isGroupEnabled(fi, groups);
+                    de.exit.sound2light.api.GroupProfile profile = resolveGroupProfile(fi, groups);
+                    if (!groupEnabled || profile.dimmerMode() == de.exit.sound2light.api.GroupProfile.DimmerMode.OFF) {
+                        dmxService.setIntensity(fi, 0.0);
+                        dmxService.setColor(fi, javafx.scene.paint.Color.BLACK);
+                        dmxService.setStrobe(fi, 0.0);
+                        continue;
+                    }
+                    applyFixtureOutput(fi, i, out, profile, dimmerAlpha, colorAlpha, moveAlpha);
+                }
+            });
         } finally {
             dmxService.setSuppressAutoSend(false);
         }
+    }
+
+    private boolean isGroupEnabled(
+            FixtureInstance fi,
+            List<de.exit.jdmx.core.model.ExplorerItem> groups
+    ) {
+        for (var group : groups) {
+            if (group != null && group.getMemberFixtureIds().contains(fi.getId())) {
+                return group.isSound2LightEnabled();
+            }
+        }
+        return true;
     }
 
     private de.exit.sound2light.api.GroupProfile resolveGroupProfile(

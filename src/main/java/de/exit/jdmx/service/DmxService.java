@@ -180,7 +180,68 @@ public class DmxService implements AutoCloseable {
      * @param value         DMX-Wert (0 bis 255)
      */
     private volatile boolean suppressAutoSend = false;
+    private volatile boolean blackoutActive = false;
     private final java.util.concurrent.ConcurrentHashMap<Integer, Long> lastAsyncSendNanos = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.Set<String> manuallyOverriddenFixtures = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final ThreadLocal<Boolean> sound2LightWrite = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
+    /**
+     * Führt einen Block als untergeordneter Sound2Light-Schreibzugriff aus (markiert Fixtures nicht als manuellen JDMX-Override).
+     *
+     * @param action auszuführende Aktion
+     */
+    public void runAsSound2Light(Runnable action) {
+        sound2LightWrite.set(Boolean.TRUE);
+        try {
+            action.run();
+        } finally {
+            sound2LightWrite.set(Boolean.FALSE);
+        }
+    }
+
+    /**
+     * Markiert ein Fixture als manuell von JDMX übersteuert (JDMX hat Vorrang vor Sound2Light).
+     *
+     * @param fixtureId die ID des Fixtures
+     */
+    public void markFixtureManualOverride(String fixtureId) {
+        if (fixtureId != null && !fixtureId.isBlank()) {
+            manuallyOverriddenFixtures.add(fixtureId);
+        }
+    }
+
+    /**
+     * Prüft, ob ein Fixture aktuell manuell von JDMX übersteuert wird.
+     *
+     * @param fixtureId die ID des Fixtures
+     * @return {@code true}, wenn JDMX Vorrang hat
+     */
+    public boolean isFixtureManuallyOverridden(String fixtureId) {
+        return fixtureId != null && manuallyOverriddenFixtures.contains(fixtureId);
+    }
+
+    /**
+     * Hebt alle manuellen JDMX-Overrides für Sound2Light wieder auf.
+     */
+    public void clearManualOverrides() {
+        manuallyOverriddenFixtures.clear();
+    }
+
+    /**
+     * Gibt zurück, ob aktuell ein JDMX-Blackout aktiv ist.
+     *
+     * @return {@code true} bei aktivem Blackout
+     */
+    public boolean isBlackoutActive() {
+        return blackoutActive;
+    }
+
+    /**
+     * Hebt den Blackout-Status für untergeordnete Engines wie Sound2Light auf.
+     */
+    public void clearBlackoutFlag() {
+        this.blackoutActive = false;
+    }
 
     /**
      * Aktiviert oder deaktiviert das automatische Sofort-Senden bei Einzel-Updates (z. B. für 40-Hz-Batch-Loops).
@@ -219,6 +280,12 @@ public class DmxService implements AutoCloseable {
      * @param intensity Intensitätswert von 0.0 (0%) bis 1.0 (100%)
      */
     public void setIntensity(FixtureInstance fixture, double intensity) {
+        if (fixture != null && !Boolean.TRUE.equals(sound2LightWrite.get())) {
+            markFixtureManualOverride(fixture.getId());
+            if (intensity > 0.0) {
+                blackoutActive = false;
+            }
+        }
         if (fixture == null || fixture.getActiveMode() == null) {
             return;
         }
@@ -299,6 +366,9 @@ public class DmxService implements AutoCloseable {
      * @param color   JavaFX-Farbe
      */
     public void setColor(FixtureInstance fixture, Color color) {
+        if (fixture != null && !Boolean.TRUE.equals(sound2LightWrite.get())) {
+            markFixtureManualOverride(fixture.getId());
+        }
         if (fixture == null || fixture.getActiveMode() == null || color == null) {
             return;
         }
@@ -343,6 +413,9 @@ public class DmxService implements AutoCloseable {
      * @param tilt    Tilt-Position von 0.0 bis 1.0 (0.5 = Mitte)
      */
     public void setPosition(FixtureInstance fixture, double pan, double tilt) {
+        if (fixture != null && !Boolean.TRUE.equals(sound2LightWrite.get())) {
+            markFixtureManualOverride(fixture.getId());
+        }
         if (fixture == null || fixture.getActiveMode() == null) {
             return;
         }
@@ -408,6 +481,9 @@ public class DmxService implements AutoCloseable {
      * @param strobeHz Frequenz in Hz (0.0 = Strobe Aus / Shutter Open)
      */
     public void setStrobe(FixtureInstance fixture, double strobeHz) {
+        if (fixture != null && !Boolean.TRUE.equals(sound2LightWrite.get())) {
+            markFixtureManualOverride(fixture.getId());
+        }
         if (fixture == null || fixture.getActiveMode() == null) {
             return;
         }
@@ -444,6 +520,7 @@ public class DmxService implements AutoCloseable {
      * Schaltet alle 4 Universen sofort dunkel (Blackout) und sendet die Null-Frames.
      */
     public void blackout() {
+        this.blackoutActive = true;
         for (int i = 0; i < UNIVERSE_COUNT; i++) {
             universes[i].blackout();
         }
