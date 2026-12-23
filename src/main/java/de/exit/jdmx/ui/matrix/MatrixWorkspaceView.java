@@ -83,6 +83,8 @@ public class MatrixWorkspaceView extends SplitPane {
     private final Map<String, String> faderLabels = new HashMap<>();
     private final List<VBox> encoderNodes = new ArrayList<>();
     private final Set<String> encoderAnchors = new HashSet<>();
+    private final Set<String> sound2LightAnchors = new HashSet<>();
+    private final de.exit.jdmx.service.Sound2LightService sound2LightService = new de.exit.jdmx.service.Sound2LightService();
     private final Map<String, String> encoderLabels = new HashMap<>();
     private final Map<Integer, MatrixFaderCanvas> faderControls = new HashMap<>();
     private final Map<Integer, HardwareEncoder> encoderControls = new HashMap<>();
@@ -239,6 +241,35 @@ public class MatrixWorkspaceView extends SplitPane {
     }
 
     /**
+     * Setzt alle Matrix-Fader und -Encoder auf {@code 0} zurück und sendet den Nullwert an verbundene Motorfader.
+     */
+    public void resetAllFadersAndEncoders() {
+        Runnable resetAction = () -> {
+            for (Map.Entry<Integer, MatrixFaderCanvas> entry : faderControls.entrySet()) {
+                MatrixFaderCanvas fc = entry.getValue();
+                if (fc != null) {
+                    fc.getProperties().put("fromTimeline", Boolean.TRUE);
+                    fc.setValue(0);
+                    fc.getProperties().remove("fromTimeline");
+                }
+                midiInputService.sendMotorFaderValue(entry.getKey(), 0);
+            }
+            for (Map.Entry<Integer, HardwareEncoder> entry : encoderControls.entrySet()) {
+                HardwareEncoder enc = entry.getValue();
+                if (enc != null) {
+                    enc.setValue(0);
+                }
+                midiInputService.sendMotorFaderValue(entry.getKey(), 0);
+            }
+        };
+        if (javafx.application.Platform.isFxApplicationThread()) {
+            resetAction.run();
+        } else {
+            javafx.application.Platform.runLater(resetAction);
+        }
+    }
+
+    /**
      * Schaltet das Ein- und Ausklappen des Project Explorers um (wie in StageWorkspaceView).
      */
     public void toggleProjectExplorer() {
@@ -370,6 +401,11 @@ public class MatrixWorkspaceView extends SplitPane {
                     slotGrid.add(encoderCard, col, row);
                     continue;
                 }
+                if (sound2LightAnchors.contains(topKey)) {
+                    StackPane s2lCard = createSound2LightCard(row, col);
+                    slotGrid.add(s2lCard, col, row);
+                    continue;
+                }
 
                 int slotIndex = row * currentCols + col;
                 MatrixButtonDefinition def = matrixService.getGrid().getButtons().get(slotIndex);
@@ -396,6 +432,7 @@ public class MatrixWorkspaceView extends SplitPane {
                                     createFaderAtSlot(targetRow, targetCol, I18n.get("matrix.fader.default_name")));
                             menu.setOnCreateEncoderRequested(() ->
                                     createEncoderAtSlot(targetRow, targetCol, I18n.get("matrix.encoder.default_name")));
+                            menu.setOnAddSound2LightRequested(() -> createSound2LightAtSlot(targetRow, targetCol));
                             menu.showMenu(slotOutline.getScene().getWindow(), e.getScreenX(), e.getScreenY());
                         }
                         e.consume();
@@ -431,6 +468,7 @@ public class MatrixWorkspaceView extends SplitPane {
                 menu.setFaderCreateEnabled(canCreateFaderAt(row, col));
                 menu.setOnCreateFaderRequested(() -> createFaderAtSlot(row, col, def.name()));
                 menu.setOnCreateEncoderRequested(() -> createEncoderAtSlot(row, col, def.name()));
+                menu.setOnAddSound2LightRequested(() -> createSound2LightAtSlot(row, col));
                 menu.setOnMidiLearnRequested(() ->
                         midiInputService.startLearn(def.index(), binding ->
                                 javafx.application.Platform.runLater(menu::markMidiLearned)));
@@ -659,6 +697,117 @@ public class MatrixWorkspaceView extends SplitPane {
      */
     public boolean hasEncoderAt(int row, int col) {
         return encoderAnchors.contains(key(row, col));
+    }
+
+    /**
+     * Erstellt einen 1×1-Sound2Light-Toggle-Button an der angegebenen Position.
+     *
+     * @param row Zeilenposition
+     * @param col Spaltenposition
+     */
+    public void createSound2LightAtSlot(int row, int col) {
+        int slotIndex = row * getCols() + col;
+        matrixService.clearButton(slotIndex);
+        sound2LightAnchors.add(key(row, col));
+        rebuildGridCells();
+    }
+
+    /**
+     * Entfernt einen Sound2Light-Toggle-Button an der angegebenen Position.
+     *
+     * @param row Zeilenposition
+     * @param col Spaltenposition
+     */
+    public void clearSound2LightAtSlot(int row, int col) {
+        sound2LightAnchors.remove(key(row, col));
+        rebuildGridCells();
+    }
+
+    /**
+     * Prüft, ob an der angegebenen Position ein Sound2Light-Toggle-Button existiert.
+     *
+     * @param row Zeilenposition
+     * @param col Spaltenposition
+     * @return {@code true}, wenn ein Sound2Light-Button dort verankert ist
+     */
+    public boolean hasSound2LightAt(int row, int col) {
+        return sound2LightAnchors.contains(key(row, col));
+    }
+
+    /**
+     * Liefert den {@link de.exit.jdmx.service.Sound2LightService} dieser Matrix-Ansicht.
+     *
+     * @return Sound2Light-Service
+     */
+    public de.exit.jdmx.service.Sound2LightService getSound2LightService() {
+        return sound2LightService;
+    }
+
+    private StackPane createSound2LightCard(int row, int col) {
+        StackPane card = new StackPane();
+        card.setPrefSize(BUTTON_SIZE, BUTTON_SIZE);
+        card.setMinSize(BUTTON_SIZE, BUTTON_SIZE);
+        card.setMaxSize(BUTTON_SIZE, BUTTON_SIZE);
+        card.setPadding(new Insets(6));
+        card.setCursor(javafx.scene.Cursor.HAND);
+
+        Label bpmLabel = new Label("-- BPM");
+        bpmLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #A1A1AA;");
+        StackPane.setAlignment(bpmLabel, javafx.geometry.Pos.TOP_LEFT);
+
+        javafx.scene.shape.Circle beatDot = new javafx.scene.shape.Circle(5);
+        beatDot.setFill(Color.web("#3F3F46"));
+        StackPane.setAlignment(beatDot, javafx.geometry.Pos.TOP_RIGHT);
+
+        Label titleLabel = new Label("Sound2Light");
+        titleLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #E4E4E7;");
+        StackPane.setAlignment(titleLabel, javafx.geometry.Pos.CENTER);
+
+        card.getChildren().addAll(bpmLabel, beatDot, titleLabel);
+
+        Runnable refreshStyle = () -> {
+            boolean active = sound2LightService.isEnabled();
+            if (active) {
+                card.setStyle("-fx-background-color: #27272A; -fx-background-radius: 8; -fx-border-color: #EF4444; -fx-border-width: 1.5; -fx-border-radius: 8;");
+                double bpm = sound2LightService.getBpm();
+                bpmLabel.setText(bpm > 0 ? Math.round(bpm) + " BPM" : "-- BPM");
+                bpmLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #F4F4F5;");
+            } else {
+                card.setStyle("-fx-background-color: #18181B; -fx-background-radius: 8; -fx-border-color: #3F3F46; -fx-border-width: 1; -fx-border-radius: 8;");
+                bpmLabel.setText("-- BPM");
+                bpmLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #A1A1AA;");
+                beatDot.setFill(Color.web("#3F3F46"));
+            }
+        };
+        refreshStyle.run();
+
+        javafx.animation.PauseTransition beatFade = new javafx.animation.PauseTransition(javafx.util.Duration.millis(140));
+        beatFade.setOnFinished(ev -> beatDot.setFill(Color.web("#3F3F46")));
+
+        sound2LightService.addStateListener((enabled, bpm, beatActive) ->
+                javafx.application.Platform.runLater(() -> {
+                    refreshStyle.run();
+                    if (enabled && beatActive) {
+                        beatDot.setFill(Color.web("#EF4444"));
+                        beatFade.playFromStart();
+                    }
+                }));
+
+        card.setOnMouseClicked(e -> {
+            if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
+                sound2LightService.toggle();
+                refreshStyle.run();
+                e.consume();
+            } else if (e.getButton() == javafx.scene.input.MouseButton.SECONDARY) {
+                MatrixButtonContextMenu menu = new MatrixButtonContextMenu();
+                menu.setMode(MatrixButtonContextMenu.Mode.BUTTON);
+                menu.setOnDeleteRequested(() -> clearSound2LightAtSlot(row, col));
+                menu.showMenu(card.getScene().getWindow(), e.getScreenX(), e.getScreenY());
+                e.consume();
+            }
+        });
+
+        return card;
     }
 
     /**

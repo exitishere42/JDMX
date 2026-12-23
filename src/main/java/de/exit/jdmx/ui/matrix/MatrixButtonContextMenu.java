@@ -41,6 +41,7 @@ public class MatrixButtonContextMenu extends Popup {
     private final HBox faderRow;
     private final Label faderText;
     private final HBox encoderRow;
+    private final HBox sound2LightRow;
     private final Label encoderText;
     private final Region faderDivider;
     private final HBox midiRow;
@@ -60,6 +61,7 @@ public class MatrixButtonContextMenu extends Popup {
 
     private Runnable onCreateFaderRequested;
     private Runnable onCreateEncoderRequested;
+    private Runnable onAddSound2LightRequested;
     private Runnable onMidiLearnRequested;
     private Runnable onMidiInvertToggled;
     private java.util.function.Consumer<Boolean> onMotorFaderToggled;
@@ -133,6 +135,24 @@ public class MatrixButtonContextMenu extends Popup {
             e.consume();
         });
 
+        this.sound2LightRow = new HBox(10);
+        sound2LightRow.getStyleClass().add("timeline-context-item");
+        sound2LightRow.setAlignment(Pos.CENTER_LEFT);
+        sound2LightRow.setPadding(new Insets(7, 10, 7, 10));
+        LucideIcon sound2LightIcon = new LucideIcon("audio-waveform", 14, Color.web("#9CA3AF"));
+        Label sound2LightText = new Label(I18n.get("matrix.ctx.add_sound2light"));
+        sound2LightText.getStyleClass().add("timeline-context-label");
+        sound2LightRow.getChildren().addAll(sound2LightIcon, sound2LightText);
+        sound2LightRow.setOnMouseEntered(e -> subPopup.hide());
+        sound2LightRow.setOnMouseClicked(e -> {
+            subPopup.hide();
+            hide();
+            if (onAddSound2LightRequested != null) {
+                onAddSound2LightRequested.run();
+            }
+            e.consume();
+        });
+
         this.faderDivider = new Region();
         faderDivider.setPrefHeight(1);
         faderDivider.setMinHeight(1);
@@ -178,7 +198,7 @@ public class MatrixButtonContextMenu extends Popup {
             e.consume();
         });
 
-        mainContainer.getChildren().addAll(faderRow, encoderRow, faderDivider, midiRow, deleteDivider, deleteRow);
+        mainContainer.getChildren().addAll(faderRow, encoderRow, sound2LightRow, faderDivider, midiRow, deleteDivider, deleteRow);
         getContent().add(mainContainer);
 
         // 2. Zweites Dropdown rechts daneben (Eintrag: MIDI Learn)
@@ -407,6 +427,8 @@ public class MatrixButtonContextMenu extends Popup {
         faderRow.setManaged(showFader);
         encoderRow.setVisible(showFader);
         encoderRow.setManaged(showFader);
+        sound2LightRow.setVisible(showFader);
+        sound2LightRow.setManaged(showFader);
         faderDivider.setVisible(showFader && showMidi);
         faderDivider.setManaged(showFader && showMidi);
 
@@ -484,6 +506,15 @@ public class MatrixButtonContextMenu extends Popup {
      */
     public void setOnCreateEncoderRequested(Runnable callback) {
         this.onCreateEncoderRequested = callback;
+    }
+
+    /**
+     * Setzt den Callback für „Sound2Light Engine hinzufügen“ im Kontextmenü.
+     *
+     * @param callback auszuführende Aktion bei Klick auf „Sound2Light Engine hinzufügen“
+     */
+    public void setOnAddSound2LightRequested(Runnable callback) {
+        this.onAddSound2LightRequested = callback;
     }
 
     /**
