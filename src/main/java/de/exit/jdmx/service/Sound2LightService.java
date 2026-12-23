@@ -555,12 +555,14 @@ public class Sound2LightService {
         advanceMotionPhase(dt, speedFactor);
 
         List<de.exit.jdmx.core.model.ExplorerItem> groups = getDeviceGroups();
-        double smoothAlpha = Math.min(1.0, dt * 12.0);
+        double dimmerAlpha = Math.min(1.0, dt * 6.0);
+        double colorAlpha = Math.min(1.0, dt * 3.5);
+        double moveAlpha = Math.min(1.0, dt * 10.0);
         for (int i = 0; i < outputs.size() && i < fixtures.size(); i++) {
             FixtureOutput out = outputs.get(i);
             FixtureInstance fi = fixtures.get(i);
             de.exit.sound2light.api.GroupProfile profile = resolveGroupProfile(fi, groups);
-            applyFixtureOutput(fi, i, out, profile, smoothAlpha);
+            applyFixtureOutput(fi, i, out, profile, dimmerAlpha, colorAlpha, moveAlpha);
         }
     }
 
@@ -621,7 +623,9 @@ public class Sound2LightService {
             int fixtureIdx,
             FixtureOutput out,
             de.exit.sound2light.api.GroupProfile profile,
-            double alpha
+            double dimmerAlpha,
+            double colorAlpha,
+            double moveAlpha
     ) {
         double[] state = smoothedFixtureState.computeIfAbsent(fi.getId(), k -> new double[]{0, 0, 0, 0, 128, 128});
         int colorOffset = switch (profile.colorRole()) {
@@ -638,16 +642,16 @@ public class Sound2LightService {
             default -> 1.0;
         };
         double targetDimmer = Math.max(0.0, Math.min(255.0, out.dimmer() * dimmerFactor * 255.0));
-        state[0] = lerp(state[0], targetDimmer, alpha);
-        state[1] = lerp(state[1], rgb[0], alpha);
-        state[2] = lerp(state[2], rgb[1], alpha);
-        state[3] = lerp(state[3], rgb[2], alpha);
+        state[0] = lerp(state[0], targetDimmer, dimmerAlpha);
+        state[1] = lerp(state[1], rgb[0], colorAlpha);
+        state[2] = lerp(state[2], rgb[1], colorAlpha);
+        state[3] = lerp(state[3], rgb[2], colorAlpha);
 
         double phase = motionPhase + out.phaseOffset() + profile.phaseOffsetRad();
         double targetPan = applyInvert(computePanTarget(out.movement(), phase), profile.invertPan());
         double targetTilt = applyInvert(computeTiltTarget(out.movement(), phase), profile.invertTilt());
-        state[4] = lerp(state[4], targetPan, alpha);
-        state[5] = lerp(state[5], targetTilt, alpha);
+        state[4] = lerp(state[4], targetPan, moveAlpha);
+        state[5] = lerp(state[5], targetTilt, moveAlpha);
 
         int strobeDmx = applyStrobeProfile(out.strobe(), profile.allowStrobe());
         // HTP für Dimmer: nur setzen, wenn höher als aktueller Wert (einfache HTP-Annäherung über Intensity)
