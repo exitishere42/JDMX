@@ -70,10 +70,11 @@ public class Sound2LightService {
 
     private volatile DmxService dmxService;
     private volatile ProjectExplorerService explorerService;
-    private volatile String selectedAudioSource = "Standard";
+    private volatile String selectedAudioSource = "PC-Sound";
 
     private Thread audioCaptureThread;
     private volatile TargetDataLine activeLine;
+    private volatile Process activeAudioProcess;
     private ScheduledExecutorService dmxTickExecutor;
 
     /**
@@ -281,6 +282,7 @@ public class Sound2LightService {
      */
     public List<String> listAudioSources() {
         List<String> sources = new ArrayList<>();
+        sources.add("PC-Sound");
         sources.add("Standard");
         AudioFormat format = new AudioFormat((float) SAMPLE_RATE, 16, 1, true, false);
         DataLine.Info info = new DataLine.Info(TargetDataLine.class, format);
@@ -340,6 +342,10 @@ public class Sound2LightService {
             return;
         }
         audioCaptureThread = new Thread(() -> {
+            if ("PC-Sound".equals(selectedAudioSource) && isLinux()) {
+                runLinuxPulseLoopback();
+                return;
+            }
             AudioFormat format = new AudioFormat((float) SAMPLE_RATE, 16, 1, true, false);
             try {
                 TargetDataLine line = openTargetLine(format);
@@ -375,9 +381,57 @@ public class Sound2LightService {
         audioCaptureThread.start();
     }
 
+    private static boolean isLinux() {
+        return System.getProperty("os.name", "").toLowerCase().contains("linux");
+    }
+
+    private void runLinuxPulseLoopback() {
+        try {
+            ProcessBuilder pb = new ProcessBuilder(
+                    "parec", "--device=@DEFAULT_MONITOR@", "--format=s16le", "--rate=44100", "--channels=1", "--raw"
+            );
+            pb.redirectErrorStream(true);
+            Process proc = pb.start();
+            activeAudioProcess = proc;
+            try (var in = proc.getInputStream()) {
+                byte[] buffer = new byte[2048];
+                float[] samples = new float[1024];
+                while (enabled.get() && !Thread.currentThread().isInterrupted()) {
+                    int read = in.readNBytes(buffer, 0, buffer.length);
+                    if (read <= 0) {
+                        break;
+                    }
+                    int sampleCount = read / 2;
+                    for (int i = 0; i < sampleCount; i++) {
+                        int low = buffer[i * 2] & 0xFF;
+                        int high = buffer[i * 2 + 1];
+                        short pcm = (short) ((high << 8) | low);
+                        samples[i] = pcm / 32768.0f;
+                    }
+                    if (sampleCount == samples.length) {
+                        pushSamples(samples, SAMPLE_RATE, System.currentTimeMillis());
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            stopAudioCapture();
+        }
+    }
+
     private TargetDataLine openTargetLine(AudioFormat format) throws Exception {
         DataLine.Info info = new DataLine.Info(TargetDataLine.class, format);
-        if (!"Standard".equals(selectedAudioSource)) {
+        if ("PC-Sound".equals(selectedAudioSource)) {
+            for (Mixer.Info mixerInfo : AudioSystem.getMixerInfo()) {
+                String lower = mixerInfo.getName().toLowerCase();
+                if (lower.contains("stereo") || lower.contains("loopback") || lower.contains("wasapi") || lower.contains("what u hear")) {
+                    Mixer mixer = AudioSystem.getMixer(mixerInfo);
+                    if (mixer.isLineSupported(info)) {
+                        return (TargetDataLine) mixer.getLine(info);
+                    }
+                }
+            }
+        } else if (!"Standard".equals(selectedAudioSource)) {
             for (Mixer.Info mixerInfo : AudioSystem.getMixerInfo()) {
                 if (mixerInfo.getName().equals(selectedAudioSource)) {
                     Mixer mixer = AudioSystem.getMixer(mixerInfo);
@@ -394,6 +448,11 @@ public class Sound2LightService {
     }
 
     private void stopAudioCapture() {
+        Process proc = activeAudioProcess;
+        activeAudioProcess = null;
+        if (proc != null) {
+            proc.destroyForcibly();
+        }
         TargetDataLine line = activeLine;
         activeLine = null;
         if (line != null) {
