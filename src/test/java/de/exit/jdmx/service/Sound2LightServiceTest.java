@@ -44,4 +44,40 @@ class Sound2LightServiceTest {
         assertThat(service.getBpm()).isGreaterThanOrEqualTo(0.0);
         assertThat(listenerCalled.get()).isTrue();
     }
+
+    @Test
+    @DisplayName("Bewegungs-Phase wird inkrementell aufintegriert (motionPhase += dt * speedFactor * 1.4)")
+    void testIncrementalMotionPhaseIntegration() {
+        Sound2LightService service = new Sound2LightService();
+        double p1 = service.advanceMotionPhase(0.025, 1.0);
+        double p2 = service.advanceMotionPhase(0.025, 2.0);
+
+        assertThat(p1).isCloseTo(0.025 * 1.0 * 1.4, org.assertj.core.data.Offset.offset(1e-6));
+        assertThat(p2).isCloseTo(p1 + 0.025 * 2.0 * 1.4, org.assertj.core.data.Offset.offset(1e-6));
+    }
+
+    @Test
+    @DisplayName("Lerp glättet kontinuierliche Werte, Strobe springt jedoch sofort auf 0 oder 255")
+    void testLerpSmoothingAndInstantStrobe() {
+        double smoothed = Sound2LightService.lerp(0.0, 255.0, 0.25);
+        assertThat(smoothed).isCloseTo(63.75, org.assertj.core.data.Offset.offset(1e-6));
+
+        assertThat(Sound2LightService.toStrobeDmx(0.0)).isEqualTo(0);
+        assertThat(Sound2LightService.toStrobeDmx(0.49)).isEqualTo(0);
+        assertThat(Sound2LightService.toStrobeDmx(0.5)).isEqualTo(255);
+        assertThat(Sound2LightService.toStrobeDmx(1.0)).isEqualTo(255);
+    }
+
+    @Test
+    @DisplayName("Locks (Farbe, Bewegung, Strobe) werden direkt an LightingLocks durchgereicht")
+    void testLightingLocksDelegation() {
+        Sound2LightService service = new Sound2LightService();
+        service.getLocks().setColorLocked(true);
+        service.getLocks().setMovementLocked(true);
+        service.getLocks().setStrobeDisabled(true);
+
+        assertThat(service.getLocks().isColorLocked()).isTrue();
+        assertThat(service.getLocks().isMovementLocked()).isTrue();
+        assertThat(service.getLocks().isStrobeDisabled()).isTrue();
+    }
 }

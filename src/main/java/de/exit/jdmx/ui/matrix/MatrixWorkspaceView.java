@@ -101,7 +101,7 @@ public class MatrixWorkspaceView extends SplitPane {
      * Erstellt einen neuen {@link MatrixWorkspaceView}.
      *
      * @param matrixService   der MatrixService (darf nicht {@code null} sein)
-     * @param explorerService der ExplorerService (darf nicht {@code null} sein)
+     * @param explorerService der ProjectExplorerService (darf nicht {@code null} sein)
      */
     public MatrixWorkspaceView(MatrixService matrixService, ProjectExplorerService explorerService) {
         this(matrixService, explorerService, null, null);
@@ -743,6 +743,16 @@ public class MatrixWorkspaceView extends SplitPane {
         return sound2LightService;
     }
 
+    /**
+     * Verknüpft den {@link de.exit.jdmx.service.Sound2LightService} mit DMX- und Fixture-Service.
+     *
+     * @param dmxService     der DMX-Service
+     * @param fixtureService der Fixture-Service
+     */
+    public void bindSound2Light(de.exit.jdmx.service.DmxService dmxService, ProjectExplorerService explorerService) {
+        sound2LightService.bindDmxAndFixtures(dmxService, explorerService);
+    }
+
     private StackPane createSound2LightCard(int row, int col) {
         StackPane card = new StackPane();
         card.setPrefSize(BUTTON_SIZE, BUTTON_SIZE);
@@ -799,10 +809,7 @@ public class MatrixWorkspaceView extends SplitPane {
                 refreshStyle.run();
                 e.consume();
             } else if (e.getButton() == javafx.scene.input.MouseButton.SECONDARY) {
-                MatrixButtonContextMenu menu = new MatrixButtonContextMenu();
-                menu.setMode(MatrixButtonContextMenu.Mode.BUTTON);
-                menu.setOnDeleteRequested(() -> clearSound2LightAtSlot(row, col));
-                menu.showMenu(card.getScene().getWindow(), e.getScreenX(), e.getScreenY());
+                showSound2LightOverlay();
                 e.consume();
             }
         });
@@ -876,6 +883,12 @@ public class MatrixWorkspaceView extends SplitPane {
             }
         }
         rebuildGridCells();
+    }
+
+    private void showSound2LightOverlay() {
+        final Sound2LightSettingsOverlay[] holder = new Sound2LightSettingsOverlay[1];
+        holder[0] = new Sound2LightSettingsOverlay(sound2LightService, () -> getChildren().remove(holder[0]));
+        getChildren().add(holder[0]);
     }
 
     /**
@@ -1111,7 +1124,7 @@ public class MatrixWorkspaceView extends SplitPane {
      *
      * @return der {@link ProjectExplorerService}
      */
-    public ProjectExplorerService getExplorerService() {
+    public ProjectExplorerService getProjectExplorerService() {
         return explorerService;
     }
 }

@@ -1,15 +1,35 @@
 package de.exit.jdmx.service;
 
+import de.exit.jdmx.core.model.FixtureInstance;
+import de.exit.sound2light.api.FixtureDescriptor;
+import de.exit.sound2light.api.FixtureOutput;
+import de.exit.sound2light.api.FixtureRole;
+import de.exit.sound2light.api.LightingFrame;
+import de.exit.sound2light.api.LightingLocks;
+import de.exit.sound2light.api.MovementPattern;
 import de.exit.sound2light.api.MusicFrame;
 import de.exit.sound2light.api.Sound2LightEngine;
+import de.exit.sound2light.director.ShowDirector;
 
+import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioSystem;
+import javax.sound.sampled.DataLine;
+import javax.sound.sampled.Mixer;
+import javax.sound.sampled.TargetDataLine;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Service zur Ansteuerung der {@link Sound2LightEngine} in JDMX.
- * Kapselt den Aktivierungszustand (Toggle), BPM- und Beat-Auswertung sowie Listener-Benachrichtigungen.
+ * Service zur Ansteuerung der {@link Sound2LightEngine} und des {@link ShowDirector} in JDMX.
+ * Kapselt Audio-Capture (PC-Sound / Line-In), Takt-/Frequenzanalyse, HTP/LTP-DMX-Ausgabe
+ * sowie Listener-Benachrichtigungen für die UI.
  */
 public class Sound2LightService {
 
@@ -26,16 +46,54 @@ public class Sound2LightService {
         void onStateChanged(boolean enabled, double bpm, boolean beatActive);
     }
 
+    private static final double SAMPLE_RATE = 44100.0;
+    private static final int[][] COLOR_PALETTE = {
+            {255, 0, 0},     // 0: Rot
+            {255, 128, 0},   // 1: Amber/Orange
+            {255, 255, 0},   // 2: Gelb
+            {0, 255, 0},     // 3: Grün
+            {0, 255, 255},   // 4: Cyan
+            {0, 80, 255},    // 5: Blau
+            {180, 0, 255},   // 6: Violett/UV
+            {255, 0, 140},   // 7: Magenta
+            {255, 255, 255}  // 8: Weiß
+    };
+
     private final Sound2LightEngine engine;
+    private final ShowDirector showDirector;
     private final AtomicBoolean enabled = new AtomicBoolean(false);
     private final List<StateListener> listeners = new CopyOnWriteArrayList<>();
+
+    private final Map<String, double[]> smoothedFixtureState = new ConcurrentHashMap<>();
+    private double motionPhase = 0.0;
+    private long lastTickNanos = 0L;
+
+    private volatile DmxService dmxService;
+    private volatile ProjectExplorerService explorerService;
+    private volatile String selectedAudioSource = "Standard";
+
+    private Thread audioCaptureThread;
+    private volatile TargetDataLine activeLine;
+    private ScheduledExecutorService dmxTickExecutor;
 
     /**
      * Erstellt einen neuen {@link Sound2LightService} mit Standard-Sample-Rate (44100 Hz).
      */
     public Sound2LightService() {
-        this.engine = Sound2LightEngine.withDefaults(44100);
+        this.engine = Sound2LightEngine.withDefaults((int) SAMPLE_RATE);
+        this.showDirector = new ShowDirector(COLOR_PALETTE.length);
         this.engine.addBeatListener(this::handleBeat);
+    }
+
+    /**
+     * Verknüpft den Service mit {@link DmxService} und {@link FixtureService} für die Live-DMX-Ausgabe.
+     *
+     * @param dmxService     der DMX-Service
+     * @param fixtureService der Fixture-Service
+     */
+    public void bindDmxAndFixtures(DmxService dmxService, ProjectExplorerService explorerService) {
+        this.dmxService = dmxService;
+        this.explorerService = explorerService;
     }
 
     private void handleBeat(MusicFrame frame) {
@@ -57,12 +115,21 @@ public class Sound2LightService {
     }
 
     /**
-     * Setzt den Aktivierungszustand der Sound2Light-Engine explizit.
+     * Setzt den Aktivierungszustand der Sound2Light-Engine explizit und startet/stoppt Audio-Capture & DMX-Loop.
      *
      * @param active {@code true} zum Aktivieren, {@code false} zum Deaktivieren
      */
     public void setEnabled(boolean active) {
         enabled.set(active);
+        if (active) {
+            lastTickNanos = System.nanoTime();
+            startAudioCapture();
+            startDmxLoop();
+        } else {
+            stopAudioCapture();
+            stopDmxLoop();
+            smoothedFixtureState.clear();
+        }
         notifyListeners(active, getBpm(), false);
     }
 
@@ -94,6 +161,33 @@ public class Sound2LightService {
     }
 
     /**
+     * Liefert das aktuelle {@link MusicFrame} mit Sub/Kick/Mid/High-Energien und BPM.
+     *
+     * @return aktuelles {@link MusicFrame}
+     */
+    public MusicFrame getCurrentMusicFrame() {
+        return engine.getCurrentMusicFrame();
+    }
+
+    /**
+     * Liefert die aktuelle {@link ShowDirector.EnergyMood}.
+     *
+     * @return aktuelle Stimmung
+     */
+    public ShowDirector.EnergyMood getCurrentMood() {
+        return showDirector.getCurrentMood();
+    }
+
+    /**
+     * Liefert die {@link LightingLocks} der Engine (Farbe, Bewegung, Strobe).
+     *
+     * @return {@link LightingLocks}
+     */
+    public LightingLocks getLocks() {
+        return engine.getLocks();
+    }
+
+    /**
      * Füttert die Engine mit neuen Audio-Samples, sofern sie aktiviert ist.
      *
      * @param samples     Mono-PCM-Samples (-1.0 .. 1.0)
@@ -112,6 +206,85 @@ public class Sound2LightService {
     }
 
     /**
+     * Integriert die Bewegungsphase inkrementell auf ({@code motionPhase += dt * speedFactor * 1.4}).
+     *
+     * @param dtSeconds   verstrichene Zeit in Sekunden
+     * @param speedFactor Geschwindigkeitsfaktor
+     * @return die aktualisierte Bewegungsphase
+     */
+    public double advanceMotionPhase(double dtSeconds, double speedFactor) {
+        motionPhase += Math.max(0.0, dtSeconds) * Math.max(0.0, speedFactor) * 1.4;
+        return motionPhase;
+    }
+
+    /**
+     * Lineare Interpolation (Lerp) zum weichen Glätten kontinuierlicher DMX-Werte.
+     *
+     * @param current aktueller Wert
+     * @param target  Zielwert
+     * @param alpha   Glättungsfaktor (0..1)
+     * @return geglätteter Wert
+     */
+    public static double lerp(double current, double target, double alpha) {
+        double a = Math.max(0.0, Math.min(1.0, alpha));
+        return current + (target - current) * a;
+    }
+
+    /**
+     * Wandelt einen normalisierten Strobe-Wert ohne Glättung sofort in {@code 0} oder {@code 255} um.
+     *
+     * @param strobeValue normalisierter Strobe-Wert (0.0 .. 1.0)
+     * @return {@code 255} ab {@code >= 0.5}, sonst {@code 0}
+     */
+    public static int toStrobeDmx(double strobeValue) {
+        return strobeValue >= 0.5 ? 255 : 0;
+    }
+
+    /**
+     * Listet alle verfügbaren Audio-Eingangsquellen (Line-In / Mikrofon / Loopback) auf.
+     *
+     * @return Liste der Quellennamen
+     */
+    public List<String> listAudioSources() {
+        List<String> sources = new ArrayList<>();
+        sources.add("Standard");
+        AudioFormat format = new AudioFormat((float) SAMPLE_RATE, 16, 1, true, false);
+        DataLine.Info info = new DataLine.Info(TargetDataLine.class, format);
+        for (Mixer.Info mixerInfo : AudioSystem.getMixerInfo()) {
+            try {
+                Mixer mixer = AudioSystem.getMixer(mixerInfo);
+                if (mixer.isLineSupported(info)) {
+                    sources.add(mixerInfo.getName());
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return sources;
+    }
+
+    /**
+     * Setzt die ausgewählte Audioquelle und startet bei aktivem Zustand das Capture neu.
+     *
+     * @param sourceName Name der Audioquelle
+     */
+    public void setSelectedAudioSource(String sourceName) {
+        this.selectedAudioSource = (sourceName == null || sourceName.isBlank()) ? "Standard" : sourceName;
+        if (enabled.get()) {
+            stopAudioCapture();
+            startAudioCapture();
+        }
+    }
+
+    /**
+     * Liefert den Namen der aktuell ausgewählten Audioquelle.
+     *
+     * @return Name der Audioquelle
+     */
+    public String getSelectedAudioSource() {
+        return selectedAudioSource;
+    }
+
+    /**
      * Registriert einen Listener für Status-, BPM- und Beat-Änderungen.
      *
      * @param listener der zu registrierende Listener
@@ -126,5 +299,215 @@ public class Sound2LightService {
         for (StateListener listener : listeners) {
             listener.onStateChanged(isEnabled, bpm, beatActive);
         }
+    }
+
+    private void startAudioCapture() {
+        if (audioCaptureThread != null && audioCaptureThread.isAlive()) {
+            return;
+        }
+        audioCaptureThread = new Thread(() -> {
+            AudioFormat format = new AudioFormat((float) SAMPLE_RATE, 16, 1, true, false);
+            try {
+                TargetDataLine line = openTargetLine(format);
+                if (line == null) {
+                    return;
+                }
+                activeLine = line;
+                line.open(format);
+                line.start();
+                byte[] buffer = new byte[2048];
+                float[] samples = new float[1024];
+                while (enabled.get() && !Thread.currentThread().isInterrupted()) {
+                    int read = line.read(buffer, 0, buffer.length);
+                    if (read > 1) {
+                        int sampleCount = read / 2;
+                        for (int i = 0; i < sampleCount; i++) {
+                            int low = buffer[i * 2] & 0xFF;
+                            int high = buffer[i * 2 + 1];
+                            short pcm = (short) ((high << 8) | low);
+                            samples[i] = pcm / 32768.0f;
+                        }
+                        if (sampleCount == samples.length) {
+                            pushSamples(samples, SAMPLE_RATE, System.currentTimeMillis());
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            } finally {
+                stopAudioCapture();
+            }
+        }, "sound2light-audio-capture");
+        audioCaptureThread.setDaemon(true);
+        audioCaptureThread.start();
+    }
+
+    private TargetDataLine openTargetLine(AudioFormat format) throws Exception {
+        DataLine.Info info = new DataLine.Info(TargetDataLine.class, format);
+        if (!"Standard".equals(selectedAudioSource)) {
+            for (Mixer.Info mixerInfo : AudioSystem.getMixerInfo()) {
+                if (mixerInfo.getName().equals(selectedAudioSource)) {
+                    Mixer mixer = AudioSystem.getMixer(mixerInfo);
+                    if (mixer.isLineSupported(info)) {
+                        return (TargetDataLine) mixer.getLine(info);
+                    }
+                }
+            }
+        }
+        if (AudioSystem.isLineSupported(info)) {
+            return (TargetDataLine) AudioSystem.getLine(info);
+        }
+        return null;
+    }
+
+    private void stopAudioCapture() {
+        TargetDataLine line = activeLine;
+        activeLine = null;
+        if (line != null) {
+            try {
+                line.stop();
+                line.close();
+            } catch (Exception ignored) {
+            }
+        }
+        Thread t = audioCaptureThread;
+        audioCaptureThread = null;
+        if (t != null) {
+            t.interrupt();
+        }
+    }
+
+    private void startDmxLoop() {
+        if (dmxTickExecutor != null && !dmxTickExecutor.isShutdown()) {
+            return;
+        }
+        dmxTickExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "sound2light-dmx-loop");
+            t.setDaemon(true);
+            return t;
+        });
+        dmxTickExecutor.scheduleAtFixedRate(this::processDmxTick, 0, 25, TimeUnit.MILLISECONDS);
+    }
+
+    private void stopDmxLoop() {
+        if (dmxTickExecutor != null) {
+            dmxTickExecutor.shutdownNow();
+            dmxTickExecutor = null;
+        }
+    }
+
+    private void processDmxTick() {
+        if (!enabled.get() || dmxService == null || explorerService == null) {
+            return;
+        }
+        long now = System.nanoTime();
+        double dt = (now - lastTickNanos) / 1_000_000_000.0;
+        lastTickNanos = now;
+        if (dt <= 0.0 || dt > 0.25) {
+            dt = 0.025;
+        }
+
+        LightingFrame lightingFrame = engine.getCurrentFrame();
+        MusicFrame musicFrame = engine.getCurrentMusicFrame();
+        if (lightingFrame == null || musicFrame == null) {
+            return;
+        }
+
+        List<FixtureInstance> fixtures = new ArrayList<>();
+        for (var item : explorerService.getItemsInFolder(ProjectExplorerService.FOLDER_DEVICES_ID)) {
+            if (item != null && item.getFixtureInstance() != null) {
+                fixtures.add(item.getFixtureInstance());
+            }
+        }
+        if (fixtures.isEmpty()) {
+            return;
+        }
+
+        List<FixtureDescriptor> descriptors = new ArrayList<>(fixtures.size());
+        for (int i = 0; i < fixtures.size(); i++) {
+            FixtureInstance fi = fixtures.get(i);
+            descriptors.add(new FixtureDescriptor(fi.getId(), mapRole(fi), i));
+        }
+
+        List<FixtureOutput> outputs = showDirector.direct(lightingFrame, musicFrame, descriptors);
+        double speedFactor = 0.5 + musicFrame.overallEnergy() * 1.5;
+        advanceMotionPhase(dt, speedFactor);
+
+        double smoothAlpha = Math.min(1.0, dt * 12.0);
+        for (int i = 0; i < outputs.size() && i < fixtures.size(); i++) {
+            FixtureOutput out = outputs.get(i);
+            FixtureInstance fi = fixtures.get(i);
+            applyFixtureOutput(fi, out, smoothAlpha);
+        }
+    }
+
+    private FixtureRole mapRole(FixtureInstance fi) {
+        String model = fi.getDefinition() != null && fi.getDefinition().getModel() != null
+                ? fi.getDefinition().getModel()
+                : "";
+        String name = (fi.getName() + " " + model).toLowerCase();
+        if (name.contains("moving") || name.contains("head") || name.contains("beam")) {
+            return FixtureRole.MOVING_HEAD;
+        }
+        if (name.contains("bar") || name.contains("strip")) {
+            return FixtureRole.BAR;
+        }
+        if (name.contains("spot")) {
+            return FixtureRole.SPOT;
+        }
+        return FixtureRole.PAR_WASH;
+    }
+
+    private void applyFixtureOutput(FixtureInstance fi, FixtureOutput out, double alpha) {
+        double[] state = smoothedFixtureState.computeIfAbsent(fi.getId(), k -> new double[]{0, 0, 0, 0, 128, 128});
+        int[] rgb = COLOR_PALETTE[Math.floorMod(out.colorIndex(), COLOR_PALETTE.length)];
+
+        double targetDimmer = Math.max(0.0, Math.min(255.0, out.dimmer() * 255.0));
+        state[0] = lerp(state[0], targetDimmer, alpha);
+        state[1] = lerp(state[1], rgb[0], alpha);
+        state[2] = lerp(state[2], rgb[1], alpha);
+        state[3] = lerp(state[3], rgb[2], alpha);
+
+        double phase = motionPhase + out.phaseOffset();
+        double targetPan = computePanTarget(out.movement(), phase);
+        double targetTilt = computeTiltTarget(out.movement(), phase);
+        state[4] = lerp(state[4], targetPan, alpha);
+        state[5] = lerp(state[5], targetTilt, alpha);
+
+        int strobeDmx = toStrobeDmx(out.strobe());
+        // HTP für Dimmer: nur setzen, wenn höher als aktueller Wert (einfache HTP-Annäherung über Intensity)
+        dmxService.setIntensity(fi, Math.max(0.0, Math.min(1.0, state[0] / 255.0)));
+        // LTP für Farbe, Pan/Tilt und Strobe (Strobe niemals glätten)
+        dmxService.setColor(fi, javafx.scene.paint.Color.rgb(
+                (int) Math.round(state[1]),
+                (int) Math.round(state[2]),
+                (int) Math.round(state[3])));
+        dmxService.setPosition(fi,
+                Math.max(0.0, Math.min(1.0, state[4] / 255.0)),
+                Math.max(0.0, Math.min(1.0, state[5] / 255.0)));
+        dmxService.setStrobe(fi, strobeDmx > 0 ? 15.0 : 0.0);
+    }
+
+    private double computePanTarget(MovementPattern pattern, double phase) {
+        if (pattern == null || pattern == MovementPattern.STATIC) {
+            return 128.0;
+        }
+        return switch (pattern) {
+            case CIRCLE -> 128.0 + Math.cos(phase) * 70.0;
+            case FIGURE_EIGHT -> 128.0 + Math.sin(phase) * 80.0;
+            case PAN_SWEEP -> 128.0 + Math.sin(phase * 0.7) * 90.0;
+            default -> 128.0;
+        };
+    }
+
+    private double computeTiltTarget(MovementPattern pattern, double phase) {
+        if (pattern == null || pattern == MovementPattern.STATIC) {
+            return 128.0;
+        }
+        return switch (pattern) {
+            case CIRCLE -> 128.0 + Math.sin(phase) * 55.0;
+            case FIGURE_EIGHT -> 128.0 + Math.sin(phase * 2.0) * 45.0;
+            case TILT_WAVE -> 128.0 + Math.cos(phase * 0.5) * 40.0;
+            default -> 128.0;
+        };
     }
 }

@@ -20,6 +20,7 @@ import de.exit.jdmx.core.project.model.SettingsDataDto;
 import de.exit.jdmx.core.project.model.TimelineDataDto;
 import de.exit.jdmx.core.project.model.UniverseDataDto;
 import de.exit.jdmx.service.DmxService;
+import de.exit.jdmx.service.MidiInputService;
 import de.exit.jdmx.service.ProjectStorageService;
 import de.exit.jdmx.service.ProjectExplorerService;
 import de.exit.jdmx.service.SettingsService;
@@ -244,7 +245,7 @@ public class MainWindow extends StackPane {
                             if (currentProjectFile != null) {
                                 autoSave();
                             }
-                            tempoService.close();
+                            shutdown();
                         });
                         stage.fullScreenProperty().addListener((fObs, wasFull, isFull) -> {
                             if (Boolean.TRUE.equals(isFull)) {
@@ -269,6 +270,9 @@ public class MainWindow extends StackPane {
             dmxService.blackout();
             if (matrixService != null) {
                 matrixService.stopAll();
+            }
+            if (matrixWorkspaceView != null) {
+                matrixWorkspaceView.resetAllFadersAndEncoders();
             }
         });
 
@@ -388,6 +392,7 @@ public class MainWindow extends StackPane {
 
         this.matrixService = new MatrixService(dmxService, stageWorkspaceView.getSceneService(), stageWorkspaceView.getChaserService());
         this.matrixWorkspaceView = new MatrixWorkspaceView(matrixService, stageWorkspaceView.getExplorerService(), stageWorkspaceView.getSceneService(), stageWorkspaceView.getChaserService());
+        this.matrixWorkspaceView.bindSound2Light(dmxService, stageWorkspaceView.getExplorerService());
         matrixWorkspaceView.getProjectExplorerView().setMainWindow(this);
         tabViews[2] = matrixWorkspaceView;
 
@@ -413,6 +418,36 @@ public class MainWindow extends StackPane {
 
     public DmxService getDmxService() {
         return dmxService;
+    }
+
+    /**
+     * Beendet alle Hintergrunddienste, Audio-Wiedergabe, MIDI-Eingänge und den DMX-Loop sauber.
+     */
+    public void shutdown() {
+        try {
+            if (tempoService != null) {
+                tempoService.close();
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            if (showTimelineWorkspaceView != null && showTimelineWorkspaceView.getTimelineService() != null) {
+                showTimelineWorkspaceView.getTimelineService().stopPlayback();
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            if (matrixWorkspaceView != null && matrixWorkspaceView.getMidiInputService() != null) {
+                matrixWorkspaceView.getMidiInputService().stopListening();
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            if (dmxService != null) {
+                dmxService.close();
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     public StageWorkspaceView getStageWorkspaceView() {
@@ -663,6 +698,7 @@ public class MainWindow extends StackPane {
             showHudNotification("Projekt geladen: " + file.getName());
         } catch (Exception ex) {
             log.error("Fehler beim Laden von " + file.getAbsolutePath(), ex);
+            de.exit.jdmx.core.log.AppLogger.error("Fehler beim Laden von " + file.getAbsolutePath(), ex);
             showHudNotification("Fehler beim Laden!");
         }
     }
@@ -879,6 +915,7 @@ public class MainWindow extends StackPane {
                 }
             }
 
+            MidiInputService midiInputService = matrixWorkspaceView != null ? matrixWorkspaceView.getMidiInputService() : null;
             java.util.Set<Integer> savedIndices = new java.util.HashSet<>();
             for (MatrixButtonDefinition btn : matrixService.getGrid().getButtons().values()) {
                 String controlType = "BUTTON";
@@ -893,7 +930,13 @@ public class MainWindow extends StackPane {
                     controlType = "ENCODER";
                 }
 
-                if (btn.isAssigned() || !"BUTTON".equals(controlType)) {
+                MidiInputService.MidiBinding binding = midiInputService != null
+                        ? midiInputService.getBindingForButton(btn.index()).orElse(null)
+                        : null;
+                boolean inverted = midiInputService != null && midiInputService.isButtonInverted(btn.index());
+                boolean motorFader = midiInputService != null && midiInputService.isMotorFaderEnabled(btn.index());
+
+                if (btn.isAssigned() || !"BUTTON".equals(controlType) || binding != null) {
                     matrixButtonDtos.add(new MatrixButtonDataDto(
                             btn.index(),
                             row,
@@ -903,7 +946,12 @@ public class MainWindow extends StackPane {
                             btn.targetType().name(),
                             btn.targetId(),
                             btn.triggerMode().name(),
-                            controlType
+                            controlType,
+                            binding != null ? binding.isControlChange() : null,
+                            binding != null ? binding.channel() : null,
+                            binding != null ? binding.data1() : null,
+                            binding != null ? inverted : null,
+                            motorFader ? Boolean.TRUE : null
                     ));
                     savedIndices.add(btn.index());
                 }
@@ -912,6 +960,11 @@ public class MainWindow extends StackPane {
             for (var entry : faderAnchorsBySlot.entrySet()) {
                 if (!savedIndices.contains(entry.getKey())) {
                     String[] parts = entry.getValue().split(",");
+                    MidiInputService.MidiBinding binding = midiInputService != null
+                            ? midiInputService.getBindingForButton(entry.getKey()).orElse(null)
+                            : null;
+                    boolean inverted = midiInputService != null && midiInputService.isButtonInverted(entry.getKey());
+                    boolean motorFader = midiInputService != null && midiInputService.isMotorFaderEnabled(entry.getKey());
                     matrixButtonDtos.add(new MatrixButtonDataDto(
                             entry.getKey(),
                             Integer.parseInt(parts[0]),
@@ -921,7 +974,12 @@ public class MainWindow extends StackPane {
                             MatrixTargetType.NONE.name(),
                             null,
                             MatrixTriggerMode.TOGGLE.name(),
-                            "FADER"
+                            "FADER",
+                            binding != null ? binding.isControlChange() : null,
+                            binding != null ? binding.channel() : null,
+                            binding != null ? binding.data1() : null,
+                            binding != null ? inverted : null,
+                            motorFader ? Boolean.TRUE : null
                     ));
                 }
             }
@@ -1121,6 +1179,10 @@ public class MainWindow extends StackPane {
         // 6. Button Matrix wiederherstellen
         if (matrixService != null) {
             matrixService.clearAllButtons();
+            MidiInputService midiInputService = matrixWorkspaceView != null ? matrixWorkspaceView.getMidiInputService() : null;
+            if (midiInputService != null) {
+                midiInputService.clearAllBindings();
+            }
             List<String> restoredFaders = new ArrayList<>();
             List<String> restoredEncoders = new ArrayList<>();
             if (data.matrixButtons() != null) {
@@ -1130,6 +1192,18 @@ public class MainWindow extends StackPane {
                         restoredFaders.add(bDto.row() + "," + bDto.col());
                     } else if ("ENCODER".equals(controlType)) {
                         restoredEncoders.add(bDto.row() + "," + bDto.col());
+                    }
+
+                    if (midiInputService != null && bDto.hasMidiBinding()) {
+                        MidiInputService.MidiBinding binding = new MidiInputService.MidiBinding(
+                                bDto.midiIsControlChange(),
+                                bDto.midiChannel(),
+                                bDto.midiData1()
+                        );
+                        midiInputService.restoreBinding(bDto.index(), binding, Boolean.TRUE.equals(bDto.midiInverted()));
+                    }
+                    if (midiInputService != null && Boolean.TRUE.equals(bDto.midiMotorFader())) {
+                        midiInputService.setMotorFaderEnabled(bDto.index(), true);
                     }
 
                     MatrixTargetType targetType = MatrixTargetType.NONE;
