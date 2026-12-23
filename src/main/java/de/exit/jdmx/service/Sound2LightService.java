@@ -241,6 +241,40 @@ public class Sound2LightService {
     }
 
     /**
+     * Invertiert optional einen 0..255 DMX-Wert (für Pan/Tilt-Invertierung im {@link de.exit.sound2light.api.GroupProfile}).
+     *
+     * @param value  der DMX-Wert (0..255)
+     * @param invert {@code true} für {@code 255.0 - value}
+     * @return der ggf. invertierte Wert
+     */
+    public static double applyInvert(double value, boolean invert) {
+        return invert ? (255.0 - value) : value;
+    }
+
+    /**
+     * Berechnet den Strobe-DMX-Wert unter Berücksichtigung von {@code allowStrobe} (niemals geglättet).
+     *
+     * @param strobeValue normalisierter Strobe-Wert (0.0 .. 1.0)
+     * @param allowStrobe {@code true}, wenn Strobe für diese Gruppe erlaubt ist
+     * @return {@code 0} oder {@code 255}
+     */
+    public static int applyStrobeProfile(double strobeValue, boolean allowStrobe) {
+        return allowStrobe ? toStrobeDmx(strobeValue) : 0;
+    }
+
+    /**
+     * Liefert alle konfigurierten Device Groups aus dem {@link ProjectExplorerService}.
+     *
+     * @return Liste der Gruppen-Items
+     */
+    public List<de.exit.jdmx.core.model.ExplorerItem> getDeviceGroups() {
+        if (explorerService == null) {
+            return List.of();
+        }
+        return explorerService.getItemsInFolder(ProjectExplorerService.FOLDER_GROUPS_ID);
+    }
+
+    /**
      * Listet alle verfügbaren Audio-Eingangsquellen (Line-In / Mikrofon / Loopback) auf.
      *
      * @return Liste der Quellennamen
@@ -432,12 +466,26 @@ public class Sound2LightService {
         double speedFactor = 0.5 + musicFrame.overallEnergy() * 1.5;
         advanceMotionPhase(dt, speedFactor);
 
+        List<de.exit.jdmx.core.model.ExplorerItem> groups = getDeviceGroups();
         double smoothAlpha = Math.min(1.0, dt * 12.0);
         for (int i = 0; i < outputs.size() && i < fixtures.size(); i++) {
             FixtureOutput out = outputs.get(i);
             FixtureInstance fi = fixtures.get(i);
-            applyFixtureOutput(fi, out, smoothAlpha);
+            de.exit.sound2light.api.GroupProfile profile = resolveGroupProfile(fi, groups);
+            applyFixtureOutput(fi, i, out, profile, smoothAlpha);
         }
+    }
+
+    private de.exit.sound2light.api.GroupProfile resolveGroupProfile(
+            FixtureInstance fi,
+            List<de.exit.jdmx.core.model.ExplorerItem> groups
+    ) {
+        for (var group : groups) {
+            if (group != null && group.getMemberFixtureIds().contains(fi.getId())) {
+                return group.getSound2LightProfile();
+            }
+        }
+        return de.exit.sound2light.api.GroupProfile.defaultPrimary();
     }
 
     private FixtureRole mapRole(FixtureInstance fi) {
@@ -457,23 +505,40 @@ public class Sound2LightService {
         return FixtureRole.PAR_WASH;
     }
 
-    private void applyFixtureOutput(FixtureInstance fi, FixtureOutput out, double alpha) {
+    private void applyFixtureOutput(
+            FixtureInstance fi,
+            int fixtureIdx,
+            FixtureOutput out,
+            de.exit.sound2light.api.GroupProfile profile,
+            double alpha
+    ) {
         double[] state = smoothedFixtureState.computeIfAbsent(fi.getId(), k -> new double[]{0, 0, 0, 0, 128, 128});
-        int[] rgb = COLOR_PALETTE[Math.floorMod(out.colorIndex(), COLOR_PALETTE.length)];
+        int colorOffset = switch (profile.colorRole()) {
+            case ACCENT -> 3;
+            case MIXED -> (fixtureIdx % 2 == 0) ? 0 : 3;
+            default -> 0;
+        };
+        int[] rgb = COLOR_PALETTE[Math.floorMod(out.colorIndex() + colorOffset, COLOR_PALETTE.length)];
 
-        double targetDimmer = Math.max(0.0, Math.min(255.0, out.dimmer() * 255.0));
+        double dimmerFactor = switch (profile.dimmerMode()) {
+            case OFF -> 0.0;
+            case BEAT_PULSE -> isBeatActive() ? 1.0 : 0.25;
+            case SPLIT -> ((fixtureIdx % 2 == 0) == isBeatActive()) ? 1.0 : 0.2;
+            default -> 1.0;
+        };
+        double targetDimmer = Math.max(0.0, Math.min(255.0, out.dimmer() * dimmerFactor * 255.0));
         state[0] = lerp(state[0], targetDimmer, alpha);
         state[1] = lerp(state[1], rgb[0], alpha);
         state[2] = lerp(state[2], rgb[1], alpha);
         state[3] = lerp(state[3], rgb[2], alpha);
 
-        double phase = motionPhase + out.phaseOffset();
-        double targetPan = computePanTarget(out.movement(), phase);
-        double targetTilt = computeTiltTarget(out.movement(), phase);
+        double phase = motionPhase + out.phaseOffset() + profile.phaseOffsetRad();
+        double targetPan = applyInvert(computePanTarget(out.movement(), phase), profile.invertPan());
+        double targetTilt = applyInvert(computeTiltTarget(out.movement(), phase), profile.invertTilt());
         state[4] = lerp(state[4], targetPan, alpha);
         state[5] = lerp(state[5], targetTilt, alpha);
 
-        int strobeDmx = toStrobeDmx(out.strobe());
+        int strobeDmx = applyStrobeProfile(out.strobe(), profile.allowStrobe());
         // HTP für Dimmer: nur setzen, wenn höher als aktueller Wert (einfache HTP-Annäherung über Intensity)
         dmxService.setIntensity(fi, Math.max(0.0, Math.min(1.0, state[0] / 255.0)));
         // LTP für Farbe, Pan/Tilt und Strobe (Strobe niemals glätten)

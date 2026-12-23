@@ -39,8 +39,8 @@ public class Sound2LightSettingsOverlay extends StackPane {
         setAlignment(Pos.CENTER);
 
         VBox card = new VBox(14);
-        card.setMaxWidth(380);
-        card.setMaxHeight(420);
+        card.setMaxWidth(680);
+        card.setMaxHeight(580);
         card.setPadding(new Insets(18));
         card.setStyle("-fx-background-color: #1E1E1E; -fx-background-radius: 6; -fx-border-color: #2E2E2E; -fx-border-radius: 6; -fx-border-width: 1;");
 
@@ -104,7 +104,26 @@ public class Sound2LightSettingsOverlay extends StackPane {
 
         VBox locksBox = new VBox(6, lockColor, lockMovement, disableStrobe);
 
-        card.getChildren().addAll(header, audioLabel, audioBox, moodRow, metersBox, locksBox);
+        // Device Groups Tabelle / Liste
+        Label groupsHeader = new Label("Device Groups");
+        groupsHeader.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #F4F4F5;");
+        VBox groupsListBox = new VBox(6);
+        var groups = sound2LightService.getDeviceGroups();
+        if (groups.isEmpty()) {
+            Label emptyLbl = new Label("Keine Device Groups vorhanden");
+            emptyLbl.setStyle("-fx-font-size: 11px; -fx-text-fill: #71717A;");
+            groupsListBox.getChildren().add(emptyLbl);
+        } else {
+            for (var group : groups) {
+                groupsListBox.getChildren().add(createGroupProfileRow(group));
+            }
+        }
+        javafx.scene.control.ScrollPane groupsScroll = new javafx.scene.control.ScrollPane(groupsListBox);
+        groupsScroll.setFitToWidth(true);
+        groupsScroll.setPrefHeight(160);
+        groupsScroll.setStyle("-fx-background: #18181B; -fx-background-color: #18181B; -fx-border-color: #2E2E2E; -fx-border-radius: 4;");
+
+        card.getChildren().addAll(header, audioLabel, audioBox, moodRow, metersBox, locksBox, groupsHeader, groupsScroll);
         getChildren().add(card);
 
         setOnMouseClicked(e -> {
@@ -162,5 +181,59 @@ public class Sound2LightSettingsOverlay extends StackPane {
 
     private static double clamp01(double v) {
         return Math.max(0.0, Math.min(1.0, v));
+    }
+
+    private HBox createGroupProfileRow(de.exit.jdmx.core.model.ExplorerItem group) {
+        de.exit.sound2light.api.GroupProfile p = group.getSound2LightProfile();
+
+        Label nameLbl = new Label(group.getName());
+        nameLbl.setMinWidth(95);
+        nameLbl.setMaxWidth(95);
+        nameLbl.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #E4E4E7;");
+
+        ComboBox<de.exit.sound2light.api.GroupProfile.ColorRole> colorBox = new ComboBox<>();
+        colorBox.getItems().setAll(de.exit.sound2light.api.GroupProfile.ColorRole.values());
+        colorBox.setValue(p.colorRole());
+
+        ComboBox<de.exit.sound2light.api.GroupProfile.DimmerMode> dimmerBox = new ComboBox<>();
+        dimmerBox.getItems().setAll(de.exit.sound2light.api.GroupProfile.DimmerMode.values());
+        dimmerBox.setValue(p.dimmerMode());
+
+        ComboBox<Double> phaseBox = new ComboBox<>();
+        phaseBox.getItems().setAll(0.0, 90.0, 180.0);
+        phaseBox.setValue(p.phaseOffsetDeg());
+
+        CheckBox invPan = new CheckBox("Pan inv");
+        invPan.setSelected(p.invertPan());
+        invPan.setStyle("-fx-text-fill: #E4E4E7; -fx-font-size: 11px;");
+
+        CheckBox invTilt = new CheckBox("Tilt inv");
+        invTilt.setSelected(p.invertTilt());
+        invTilt.setStyle("-fx-text-fill: #E4E4E7; -fx-font-size: 11px;");
+
+        CheckBox allowStrobe = new CheckBox("Strobe");
+        allowStrobe.setSelected(p.allowStrobe());
+        allowStrobe.setStyle("-fx-text-fill: #E4E4E7; -fx-font-size: 11px;");
+
+        Runnable saveProfile = () -> group.setSound2LightProfile(new de.exit.sound2light.api.GroupProfile(
+                colorBox.getValue(),
+                dimmerBox.getValue(),
+                invPan.isSelected(),
+                invTilt.isSelected(),
+                phaseBox.getValue() != null ? phaseBox.getValue() : 0.0,
+                allowStrobe.isSelected()
+        ));
+
+        colorBox.setOnAction(e -> saveProfile.run());
+        dimmerBox.setOnAction(e -> saveProfile.run());
+        phaseBox.setOnAction(e -> saveProfile.run());
+        invPan.setOnAction(e -> saveProfile.run());
+        invTilt.setOnAction(e -> saveProfile.run());
+        allowStrobe.setOnAction(e -> saveProfile.run());
+
+        HBox row = new HBox(6, nameLbl, colorBox, dimmerBox, phaseBox, invPan, invTilt, allowStrobe);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPadding(new Insets(4, 6, 4, 6));
+        return row;
     }
 }

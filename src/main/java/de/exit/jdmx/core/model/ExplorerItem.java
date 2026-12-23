@@ -165,6 +165,28 @@ public class ExplorerItem {
         return Objects.hash(id);
     }
 
+    private de.exit.sound2light.api.GroupProfile sound2LightProfile = de.exit.sound2light.api.GroupProfile.defaultPrimary();
+
+    /**
+     * Liefert das {@link de.exit.sound2light.api.GroupProfile} dieser Device Group.
+     *
+     * @return das Gruppenprofil (niemals {@code null})
+     */
+    public de.exit.sound2light.api.GroupProfile getSound2LightProfile() {
+        return sound2LightProfile != null ? sound2LightProfile : de.exit.sound2light.api.GroupProfile.defaultPrimary();
+    }
+
+    /**
+     * Setzt das {@link de.exit.sound2light.api.GroupProfile} dieser Device Group.
+     *
+     * @param sound2LightProfile das neue Gruppenprofil (Fallback auf {@code defaultPrimary()} bei {@code null})
+     */
+    public void setSound2LightProfile(de.exit.sound2light.api.GroupProfile sound2LightProfile) {
+        this.sound2LightProfile = sound2LightProfile != null
+                ? sound2LightProfile
+                : de.exit.sound2light.api.GroupProfile.defaultPrimary();
+    }
+
     @Override
     public String toString() {
         return name;

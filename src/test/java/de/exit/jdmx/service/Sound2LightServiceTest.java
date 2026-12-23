@@ -80,4 +80,22 @@ class Sound2LightServiceTest {
         assertThat(service.getLocks().isMovementLocked()).isTrue();
         assertThat(service.getLocks().isStrobeDisabled()).isTrue();
     }
+
+    @Test
+    @DisplayName("GroupProfile wendet invertPan, invertTilt und allowStrobe=false korrekt an")
+    void testGroupProfileInversionAndStrobeBlock() {
+        de.exit.sound2light.api.GroupProfile profile = new de.exit.sound2light.api.GroupProfile(
+                de.exit.sound2light.api.GroupProfile.ColorRole.ACCENT,
+                de.exit.sound2light.api.GroupProfile.DimmerMode.BASE,
+                true,
+                true,
+                90.0,
+                false
+        );
+
+        assertThat(Sound2LightService.applyInvert(200.0, profile.invertPan())).isCloseTo(55.0, org.assertj.core.data.Offset.offset(1e-6));
+        assertThat(Sound2LightService.applyInvert(100.0, profile.invertTilt())).isCloseTo(155.0, org.assertj.core.data.Offset.offset(1e-6));
+        assertThat(Sound2LightService.applyStrobeProfile(1.0, profile.allowStrobe())).isEqualTo(0);
+        assertThat(Sound2LightService.applyStrobeProfile(1.0, true)).isEqualTo(255);
+    }
 }
