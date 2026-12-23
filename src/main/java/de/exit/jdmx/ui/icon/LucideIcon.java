@@ -343,6 +343,9 @@ public class LucideIcon extends StackPane {
             case "info" ->
                 // Lucide info
                 "M12 16v-4 M12 8h.01 M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z";
+            case "help-circle", "help", "question" ->
+                // Lucide help-circle
+                "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3 M12 17h.01";
             case "alert-triangle", "alert", "warning" ->
                 // Lucide alert-triangle
                 "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z M12 9v4 M12 17h.01";

@@ -400,13 +400,13 @@ public class Sound2LightService {
         String monitorDevice = resolveLinuxDefaultMonitor();
         String[][] candidates = monitorDevice != null
                 ? new String[][]{
+                        {"pw-record", "--raw", "-P", "{ stream.capture.sink=true }", "--format=s16", "--rate=44100", "--channels=1", "-"},
                         {"parec", "--device=" + monitorDevice, "--format=s16le", "--rate=44100", "--channels=1"},
-                        {"parec", "--format=s16le", "--rate=44100", "--channels=1"},
-                        {"pw-record", "--format=s16", "--rate=44100", "--channels=1", "-"}
+                        {"parec", "--format=s16le", "--rate=44100", "--channels=1"}
                 }
                 : new String[][]{
-                        {"parec", "--format=s16le", "--rate=44100", "--channels=1"},
-                        {"pw-record", "--format=s16", "--rate=44100", "--channels=1", "-"}
+                        {"pw-record", "--raw", "-P", "{ stream.capture.sink=true }", "--format=s16", "--rate=44100", "--channels=1", "-"},
+                        {"parec", "--format=s16le", "--rate=44100", "--channels=1"}
                 };
 
         for (String[] cmd : candidates) {
@@ -415,6 +415,7 @@ public class Sound2LightService {
             }
             Process proc = null;
             try {
+                de.exit.jdmx.core.log.AppLogger.info("[S2L-AUDIO] Starte Linux PC-Sound: " + String.join(" ", cmd));
                 proc = new ProcessBuilder(cmd).start();
                 activeAudioProcess = proc;
                 try (var in = proc.getInputStream()) {
@@ -426,7 +427,10 @@ public class Sound2LightService {
                         if (read <= 0) {
                             break;
                         }
-                        receivedAny = true;
+                        if (!receivedAny) {
+                            receivedAny = true;
+                            de.exit.jdmx.core.log.AppLogger.info("[S2L-AUDIO] Erstes PCM-Paket empfangen (" + read + " Bytes)");
+                        }
                         int sampleCount = read / 2;
                         for (int i = 0; i < sampleCount; i++) {
                             int low = buffer[i * 2] & 0xFF;
@@ -442,7 +446,8 @@ public class Sound2LightService {
                         return;
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                de.exit.jdmx.core.log.AppLogger.warn("[S2L-AUDIO] Fehlgeschlagen (" + cmd[0] + "): " + e.getMessage());
             } finally {
                 if (proc != null) {
                     proc.destroyForcibly();

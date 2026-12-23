@@ -1,6 +1,10 @@
 package de.exit.jdmx.ui.matrix;
 
+import de.exit.jdmx.core.model.ExplorerItem;
 import de.exit.jdmx.service.Sound2LightService;
+import de.exit.jdmx.ui.icon.LucideIcon;
+import de.exit.jdmx.ui.theme.StudioTheme;
+import de.exit.sound2light.api.GroupProfile;
 import de.exit.sound2light.api.MusicFrame;
 import de.exit.sound2light.director.ShowDirector;
 import javafx.animation.AnimationTimer;
@@ -11,74 +15,72 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tooltip;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
-import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.util.Duration;
+
+import java.util.List;
 
 /**
- * In-App-Overlay zur Konfiguration der {@link Sound2LightService}-Engine
- * (Audioquelle, Live-Frequenzbalken Sub/Kick/Mid/High, Mood-Anzeige und Locks).
+ * Modales In-App-Overlay zur Konfiguration der {@link Sound2LightService}-Engine.
+ * Folgt exakt dem JDMX-Dialogstandard ({@code settings-dialog-card}, wie {@code RenameItemDialog}).
  */
-public class Sound2LightSettingsOverlay extends StackPane {
+public class Sound2LightSettingsOverlay extends VBox {
 
     private final Sound2LightService sound2LightService;
     private final AnimationTimer meterTimer;
 
     /**
-     * Erstellt das Sound2Light-Konfigurations-Overlay.
+     * Erstellt die modale Sound2Light-Einstellungskarte (direkt für {@code MainWindow.showOverlay(...)}).
      *
      * @param sound2LightService der anzubindende Sound2Light-Service
      * @param onClose            Callback zum Schließen des Overlays
      */
     public Sound2LightSettingsOverlay(Sound2LightService sound2LightService, Runnable onClose) {
+        super(14);
         this.sound2LightService = sound2LightService;
 
-        setStyle("-fx-background-color: rgba(0, 0, 0, 0.65);");
-        setAlignment(Pos.CENTER);
+        getStyleClass().add("settings-dialog-card");
+        setMinWidth(680);
+        setPrefWidth(720);
+        setMaxWidth(760);
+        setMaxHeight(Region.USE_PREF_SIZE);
 
-        VBox card = new VBox(14);
-        card.getStyleClass().add("modal-card");
-        card.setMaxWidth(720);
-        card.setMaxHeight(580);
-        card.setPadding(new Insets(20));
-        card.setStyle("-fx-background-color: #1E1E1E; -fx-background-radius: 4; -fx-border-color: #27272A; -fx-border-radius: 4; -fx-border-width: 1;");
+        // 1. Header (exakt wie RenameItemDialog)
+        HBox header = buildHeader(onClose);
 
-        // Header
-        HBox header = new HBox(10);
-        header.setAlignment(Pos.CENTER_LEFT);
-        de.exit.jdmx.ui.icon.LucideIcon titleIcon = new de.exit.jdmx.ui.icon.LucideIcon(
-                "audio-waveform", 16, javafx.scene.paint.Color.web("#38BDF8"));
-        Label title = new Label("Sound2Light");
-        title.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #F4F4F5;");
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        Button closeBtn = new Button();
-        closeBtn.setGraphic(new de.exit.jdmx.ui.icon.LucideIcon("x", 16, javafx.scene.paint.Color.web("#A1A1AA")));
-        closeBtn.setStyle("-fx-background-color: transparent; -fx-padding: 4; -fx-cursor: hand;");
-        closeBtn.setOnAction(e -> close(onClose));
-        header.getChildren().addAll(titleIcon, title, spacer, closeBtn);
-
-        // Audioquelle
+        // 2. Audioquelle
+        VBox audioSection = new VBox(6);
         Label audioLabel = new Label("Audioquelle");
-        audioLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #A1A1AA;");
+        audioLabel.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 12px; -fx-font-weight: bold;");
         ComboBox<String> audioBox = new ComboBox<>();
         audioBox.setMaxWidth(Double.MAX_VALUE);
         audioBox.getItems().setAll(sound2LightService.listAudioSources());
         audioBox.setValue(sound2LightService.getSelectedAudioSource());
         audioBox.setOnAction(e -> sound2LightService.setSelectedAudioSource(audioBox.getValue()));
+        audioSection.getChildren().addAll(audioLabel, audioBox);
 
-        // Mood
+        // 3. Divider
+        Region div1 = createDivider();
+
+        // 4. Live-Analyse (Mood + Sub/Kick/Mid/High)
         HBox moodRow = new HBox(8);
         moodRow.setAlignment(Pos.CENTER_LEFT);
-        Label moodTitle = new Label("Mood:");
-        moodTitle.setStyle("-fx-font-size: 12px; -fx-text-fill: #A1A1AA;");
+        Label moodTitle = new Label("Stimmung");
+        moodTitle.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 12px; -fx-font-weight: bold;");
+        Region moodSpacer = new Region();
+        HBox.setHgrow(moodSpacer, Priority.ALWAYS);
         Label moodValue = new Label("QUIET");
         moodValue.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #38BDF8;");
-        moodRow.getChildren().addAll(moodTitle, moodValue);
+        moodRow.getChildren().addAll(moodTitle, moodSpacer, moodValue);
 
-        // Live-Balken: Sub, Kick, Mid, High
         ProgressBar subBar = createMeterBar();
         ProgressBar kickBar = createMeterBar();
         ProgressBar midBar = createMeterBar();
@@ -90,62 +92,42 @@ public class Sound2LightSettingsOverlay extends StackPane {
                 createMeterRow("High", highBar)
         );
 
-        // 3 Locks
-        CheckBox lockColor = new CheckBox("Farbe sperren");
-        lockColor.setSelected(sound2LightService.getLocks().isColorLocked());
-        lockColor.setStyle("-fx-text-fill: #E4E4E7;");
+        // 5. Locks in einer sauberen horizontalen Leiste
+        CheckBox lockColor = createStyledCheckBox("Farbe sperren", sound2LightService.getLocks().isColorLocked());
         lockColor.setOnAction(e -> sound2LightService.getLocks().setColorLocked(lockColor.isSelected()));
 
-        CheckBox lockMovement = new CheckBox("Bewegung sperren");
-        lockMovement.setSelected(sound2LightService.getLocks().isMovementLocked());
-        lockMovement.setStyle("-fx-text-fill: #E4E4E7;");
+        CheckBox lockMovement = createStyledCheckBox("Bewegung sperren", sound2LightService.getLocks().isMovementLocked());
         lockMovement.setOnAction(e -> sound2LightService.getLocks().setMovementLocked(lockMovement.isSelected()));
 
-        CheckBox disableStrobe = new CheckBox("Strobe aus");
-        disableStrobe.setSelected(sound2LightService.getLocks().isStrobeDisabled());
-        disableStrobe.setStyle("-fx-text-fill: #E4E4E7;");
+        CheckBox disableStrobe = createStyledCheckBox("Strobe aus", sound2LightService.getLocks().isStrobeDisabled());
         disableStrobe.setOnAction(e -> sound2LightService.getLocks().setStrobeDisabled(disableStrobe.isSelected()));
 
-        VBox locksBox = new VBox(6, lockColor, lockMovement, disableStrobe);
+        HBox locksRow = new HBox(18, lockColor, lockMovement, disableStrobe);
+        locksRow.setAlignment(Pos.CENTER_LEFT);
 
-        // Device Groups Tabelle / Liste
-        Label groupsHeader = new Label("Device Groups");
-        groupsHeader.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #F4F4F5;");
-        de.exit.jdmx.ui.icon.LucideIcon helpIcon = new de.exit.jdmx.ui.icon.LucideIcon(
-                "help-circle", 14, javafx.scene.paint.Color.web("#A1A1AA"));
-        javafx.scene.control.Tooltip helpTip = new javafx.scene.control.Tooltip(
-                "Farb-Rolle: PRIMARY (Hauptfarbe), ACCENT (Gegenfarbe), MIXED (abwechselnd)\n"
-                        + "Dimmer-Modus: BASE (ruhiges Basislicht), BEAT_PULSE (alle pulsen im Takt), SPLIT (Hälfte ruhig, Hälfte pulst im Takt), OFF (dunkel)\n"
-                        + "Pan / Tilt invertieren: Spiegelt die Bewegung (z. B. für links/rechts an der U-Traverse)\n"
-                        + "Phasenversatz: Zeitlicher Versatz (0°, 90°, 180°) für Wellen/Symmetrie\n"
-                        + "Strobe erlaubt: Erlaubt der Gruppe Strobe-Bursts bei Peaks"
-        );
-        helpTip.setShowDelay(javafx.util.Duration.millis(150));
-        javafx.scene.control.Tooltip.install(helpIcon, helpTip);
-        HBox groupsHeaderRow = new HBox(6, groupsHeader, helpIcon);
-        groupsHeaderRow.setAlignment(Pos.CENTER_LEFT);
-        VBox groupsListBox = new VBox(6);
-        var groups = sound2LightService.getDeviceGroups();
-        if (groups.isEmpty()) {
-            Label emptyLbl = new Label("Keine Device Groups vorhanden");
-            emptyLbl.setStyle("-fx-font-size: 11px; -fx-text-fill: #71717A;");
-            groupsListBox.getChildren().add(emptyLbl);
-        } else {
-            for (var group : groups) {
-                groupsListBox.getChildren().add(createGroupProfileRow(group));
-            }
-        }
-        javafx.scene.control.ScrollPane groupsScroll = new javafx.scene.control.ScrollPane(groupsListBox);
-        groupsScroll.setFitToWidth(true);
-        groupsScroll.setPrefHeight(160);
-        groupsScroll.setStyle("-fx-background: #18181B; -fx-background-color: #18181B; -fx-border-color: #2E2E2E; -fx-border-radius: 4;");
+        // 6. Divider
+        Region div2 = createDivider();
 
-        card.getChildren().addAll(header, audioLabel, audioBox, moodRow, metersBox, locksBox, groupsHeaderRow, groupsScroll);
-        getChildren().add(card);
+        // 7. Gerätegruppen (ohne schwarzes Viereck, mit echtem ?-Icon)
+        VBox groupsSection = buildGroupsSection();
 
-        setOnMouseClicked(e -> {
-            if (e.getTarget() == this) {
+        // 8. Footer
+        HBox footer = new HBox(10);
+        footer.setAlignment(Pos.CENTER_RIGHT);
+        footer.setPadding(new Insets(4, 0, 0, 0));
+        Button btnClose = new Button("Schließen");
+        btnClose.getStyleClass().add("settings-btn-primary");
+        btnClose.setGraphic(new LucideIcon("check", 14, StudioTheme.COLOR_ICON_GREEN));
+        btnClose.setPrefHeight(32);
+        btnClose.setOnAction(e -> close(onClose));
+        footer.getChildren().add(btnClose);
+
+        getChildren().addAll(header, audioSection, div1, moodRow, metersBox, locksRow, div2, groupsSection, footer);
+
+        addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ESCAPE) {
                 close(onClose);
+                event.consume();
             }
         });
 
@@ -172,67 +154,96 @@ public class Sound2LightSettingsOverlay extends StackPane {
         meterTimer.start();
     }
 
-    private void close(Runnable onClose) {
-        meterTimer.stop();
-        if (onClose != null) {
-            onClose.run();
+    private HBox buildHeader(Runnable onClose) {
+        HBox header = new HBox(10);
+        header.setAlignment(Pos.CENTER_LEFT);
+
+        LucideIcon icon = new LucideIcon("audio-lines", 18, Color.web("#38BDF8"));
+
+        Label title = new Label("Sound2Light");
+        title.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #F9FAFB;");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button btnClose = new Button();
+        btnClose.getStyleClass().add("dialog-close-button");
+        btnClose.setGraphic(new LucideIcon("x", 14, StudioTheme.COLOR_ICON_RED));
+        btnClose.setOnAction(e -> close(onClose));
+
+        header.getChildren().addAll(icon, title, spacer, btnClose);
+        return header;
+    }
+
+    private VBox buildGroupsSection() {
+        VBox section = new VBox(8);
+
+        HBox headerRow = new HBox(6);
+        headerRow.setAlignment(Pos.CENTER_LEFT);
+        Label groupsHeader = new Label("Gerätegruppen");
+        groupsHeader.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 12px; -fx-font-weight: bold;");
+
+        LucideIcon helpIcon = new LucideIcon("help-circle", 14, Color.web("#9CA3AF"));
+        helpIcon.setStyle("-fx-cursor: hand;");
+        Tooltip helpTip = new Tooltip(
+                "Farb-Rolle: PRIMARY (Hauptfarbe), ACCENT (Gegenfarbe), MIXED (abwechselnd)\n"
+                        + "Dimmer-Modus: BASE (ruhiges Basislicht), BEAT_PULSE (alle pulsen im Takt), SPLIT (Hälfte ruhig, Hälfte pulst im Takt), OFF (dunkel)\n"
+                        + "Pan / Tilt invertieren: Spiegelt die Bewegung (z. B. für links/rechts an der U-Traverse)\n"
+                        + "Phasenversatz: Zeitlicher Versatz (0°, 90°, 180°) für Wellen/Symmetrie\n"
+                        + "Strobe erlaubt: Erlaubt der Gruppe Strobe-Bursts bei Peaks"
+        );
+        helpTip.setShowDelay(Duration.millis(120));
+        Tooltip.install(helpIcon, helpTip);
+        headerRow.getChildren().addAll(groupsHeader, helpIcon);
+
+        List<ExplorerItem> groups = sound2LightService.getDeviceGroups();
+        section.getChildren().add(headerRow);
+
+        if (groups.isEmpty()) {
+            Label emptyLbl = new Label("Keine Gerätegruppen vorhanden");
+            emptyLbl.setStyle("-fx-font-size: 11px; -fx-text-fill: #71717A;");
+            section.getChildren().add(emptyLbl);
+        } else {
+            VBox groupsListBox = new VBox(6);
+            groupsListBox.setStyle("-fx-background-color: transparent;");
+            for (ExplorerItem group : groups) {
+                groupsListBox.getChildren().add(createGroupProfileRow(group));
+            }
+            ScrollPane groupsScroll = new ScrollPane(groupsListBox);
+            groupsScroll.setFitToWidth(true);
+            groupsScroll.setMaxHeight(180);
+            groupsScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: transparent;");
+            section.getChildren().add(groupsScroll);
         }
+
+        return section;
     }
 
-    private ProgressBar createMeterBar() {
-        ProgressBar bar = new ProgressBar(0);
-        bar.setMaxWidth(Double.MAX_VALUE);
-        bar.setPrefHeight(10);
-        HBox.setHgrow(bar, Priority.ALWAYS);
-        return bar;
-    }
-
-    private HBox createMeterRow(String labelText, ProgressBar bar) {
-        Label lbl = new Label(labelText);
-        lbl.setMinWidth(42);
-        lbl.setStyle("-fx-font-size: 11px; -fx-text-fill: #A1A1AA;");
-        HBox row = new HBox(8, lbl, bar);
-        row.setAlignment(Pos.CENTER_LEFT);
-        return row;
-    }
-
-    private static double clamp01(double v) {
-        return Math.max(0.0, Math.min(1.0, v));
-    }
-
-    private HBox createGroupProfileRow(de.exit.jdmx.core.model.ExplorerItem group) {
-        de.exit.sound2light.api.GroupProfile p = group.getSound2LightProfile();
+    private HBox createGroupProfileRow(ExplorerItem group) {
+        GroupProfile p = group.getSound2LightProfile();
 
         Label nameLbl = new Label(group.getName());
-        nameLbl.setMinWidth(95);
-        nameLbl.setMaxWidth(95);
-        nameLbl.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #E4E4E7;");
+        nameLbl.setMinWidth(100);
+        nameLbl.setMaxWidth(100);
+        nameLbl.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #E4E4E7;");
 
-        ComboBox<de.exit.sound2light.api.GroupProfile.ColorRole> colorBox = new ComboBox<>();
-        colorBox.getItems().setAll(de.exit.sound2light.api.GroupProfile.ColorRole.values());
+        ComboBox<GroupProfile.ColorRole> colorBox = new ComboBox<>();
+        colorBox.getItems().setAll(GroupProfile.ColorRole.values());
         colorBox.setValue(p.colorRole());
 
-        ComboBox<de.exit.sound2light.api.GroupProfile.DimmerMode> dimmerBox = new ComboBox<>();
-        dimmerBox.getItems().setAll(de.exit.sound2light.api.GroupProfile.DimmerMode.values());
+        ComboBox<GroupProfile.DimmerMode> dimmerBox = new ComboBox<>();
+        dimmerBox.getItems().setAll(GroupProfile.DimmerMode.values());
         dimmerBox.setValue(p.dimmerMode());
 
         ComboBox<Double> phaseBox = new ComboBox<>();
         phaseBox.getItems().setAll(0.0, 90.0, 180.0);
         phaseBox.setValue(p.phaseOffsetDeg());
 
-        CheckBox invPan = new CheckBox("Pan inv");
-        invPan.setSelected(p.invertPan());
-        invPan.setStyle("-fx-text-fill: #E4E4E7; -fx-font-size: 11px;");
+        CheckBox invPan = createStyledCheckBox("Pan", p.invertPan());
+        CheckBox invTilt = createStyledCheckBox("Tilt", p.invertTilt());
+        CheckBox allowStrobe = createStyledCheckBox("Strobe", p.allowStrobe());
 
-        CheckBox invTilt = new CheckBox("Tilt inv");
-        invTilt.setSelected(p.invertTilt());
-        invTilt.setStyle("-fx-text-fill: #E4E4E7; -fx-font-size: 11px;");
-
-        CheckBox allowStrobe = new CheckBox("Strobe");
-        allowStrobe.setSelected(p.allowStrobe());
-        allowStrobe.setStyle("-fx-text-fill: #E4E4E7; -fx-font-size: 11px;");
-
-        Runnable saveProfile = () -> group.setSound2LightProfile(new de.exit.sound2light.api.GroupProfile(
+        Runnable saveProfile = () -> group.setSound2LightProfile(new GroupProfile(
                 colorBox.getValue(),
                 dimmerBox.getValue(),
                 invPan.isSelected(),
@@ -248,9 +259,55 @@ public class Sound2LightSettingsOverlay extends StackPane {
         invTilt.setOnAction(e -> saveProfile.run());
         allowStrobe.setOnAction(e -> saveProfile.run());
 
-        HBox row = new HBox(6, nameLbl, colorBox, dimmerBox, phaseBox, invPan, invTilt, allowStrobe);
+        HBox row = new HBox(8, nameLbl, colorBox, dimmerBox, phaseBox, invPan, invTilt, allowStrobe);
         row.setAlignment(Pos.CENTER_LEFT);
-        row.setPadding(new Insets(4, 6, 4, 6));
+        row.setPadding(new Insets(6, 8, 6, 8));
+        row.setStyle("-fx-background-color: #27272A; -fx-background-radius: 4;");
         return row;
+    }
+
+    private static Region createDivider() {
+        Region divider = new Region();
+        divider.setPrefHeight(1);
+        divider.setMinHeight(1);
+        divider.setMaxHeight(1);
+        divider.setStyle("-fx-background-color: #27272A;");
+        return divider;
+    }
+
+    private static CheckBox createStyledCheckBox(String text, boolean selected) {
+        CheckBox cb = new CheckBox(text);
+        cb.setSelected(selected);
+        cb.setStyle("-fx-text-fill: #E4E4E7; -fx-font-size: 11px;");
+        return cb;
+    }
+
+    private static ProgressBar createMeterBar() {
+        ProgressBar bar = new ProgressBar(0);
+        bar.setMaxWidth(Double.MAX_VALUE);
+        bar.setPrefHeight(8);
+        bar.setStyle("-fx-accent: #38BDF8;");
+        HBox.setHgrow(bar, Priority.ALWAYS);
+        return bar;
+    }
+
+    private static HBox createMeterRow(String labelText, ProgressBar bar) {
+        Label lbl = new Label(labelText);
+        lbl.setMinWidth(42);
+        lbl.setStyle("-fx-font-size: 11px; -fx-text-fill: #9CA3AF;");
+        HBox row = new HBox(8, lbl, bar);
+        row.setAlignment(Pos.CENTER_LEFT);
+        return row;
+    }
+
+    private void close(Runnable onClose) {
+        meterTimer.stop();
+        if (onClose != null) {
+            onClose.run();
+        }
+    }
+
+    private static double clamp01(double v) {
+        return Math.max(0.0, Math.min(1.0, v));
     }
 }

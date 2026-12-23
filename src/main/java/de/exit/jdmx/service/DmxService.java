@@ -272,7 +272,7 @@ public class DmxService implements AutoCloseable {
                         universe.setChannel(absAddr, dmxVal);
                     }
                 }
-            } else if (intensity > 0.0 && allColorChannelsZero) {
+            } else if (dmxVal > 0 && allColorChannelsZero) {
                 // RGB/RGBW-Geräte mit Dimmer: Wenn alle Farbkanäle bisher auf 0 standen,
                 // aktivieren wir Weiß (oder RGB), damit die LEDs bei 'Lumos' / Helligkeit physisch leuchten!
                 boolean hasWhite = fixture.getActiveMode().getChannels().stream().anyMatch(c -> c.type() == ChannelType.WHITE);

@@ -100,7 +100,7 @@ public class MatrixButtonContextMenu extends Popup {
         faderRow.getStyleClass().add("timeline-context-item");
         faderRow.setAlignment(Pos.CENTER_LEFT);
         faderRow.setPadding(new Insets(7, 10, 7, 10));
-        LucideIcon faderIcon = new LucideIcon("sliders-vertical", 14, Color.web("#9CA3AF"));
+        LucideIcon faderIcon = new LucideIcon("sliders", 14, Color.web("#9CA3AF"));
         this.faderText = new Label(I18n.get("matrix.ctx.create_fader"));
         faderText.getStyleClass().add("timeline-context-label");
         faderRow.getChildren().addAll(faderIcon, faderText);
@@ -139,7 +139,7 @@ public class MatrixButtonContextMenu extends Popup {
         sound2LightRow.getStyleClass().add("timeline-context-item");
         sound2LightRow.setAlignment(Pos.CENTER_LEFT);
         sound2LightRow.setPadding(new Insets(7, 10, 7, 10));
-        LucideIcon sound2LightIcon = new LucideIcon("audio-waveform", 14, Color.web("#9CA3AF"));
+        LucideIcon sound2LightIcon = new LucideIcon("audio-lines", 14, Color.web("#9CA3AF"));
         Label sound2LightText = new Label(I18n.get("matrix.ctx.add_sound2light"));
         sound2LightText.getStyleClass().add("timeline-context-label");
         sound2LightRow.getChildren().addAll(sound2LightIcon, sound2LightText);
