@@ -397,12 +397,13 @@ public class Sound2LightService {
     }
 
     private void runLinuxPulseLoopback() {
+        String monitorDevice = resolveLinuxDefaultMonitor();
+        Process proc = null;
         try {
             ProcessBuilder pb = new ProcessBuilder(
-                    "parec", "--device=@DEFAULT_MONITOR@", "--format=s16le", "--rate=44100", "--channels=1", "--raw"
+                    "parec", "--device=" + monitorDevice, "--format=s16le", "--rate=44100", "--channels=1"
             );
-            pb.redirectErrorStream(true);
-            Process proc = pb.start();
+            proc = pb.start();
             activeAudioProcess = proc;
             try (var in = proc.getInputStream()) {
                 byte[] buffer = new byte[2048];
@@ -426,8 +427,25 @@ public class Sound2LightService {
             }
         } catch (Exception ignored) {
         } finally {
+            if (proc != null) {
+                proc.destroyForcibly();
+            }
             stopAudioCapture();
         }
+    }
+
+    private static String resolveLinuxDefaultMonitor() {
+        try {
+            Process p = new ProcessBuilder("pactl", "get-default-sink").start();
+            try (var reader = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()))) {
+                String sink = reader.readLine();
+                if (p.waitFor(1, TimeUnit.SECONDS) && p.exitValue() == 0 && sink != null && !sink.isBlank()) {
+                    return sink.trim() + ".monitor";
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return "@DEFAULT_MONITOR@";
     }
 
     private TargetDataLine openTargetLine(AudioFormat format) throws Exception {
