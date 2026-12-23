@@ -895,6 +895,7 @@ public class MainWindow extends StackPane {
             int cols = matrixWorkspaceView != null ? matrixWorkspaceView.getCols() : matrixService.getGrid().getCols();
             java.util.Map<Integer, String> faderAnchorsBySlot = new java.util.HashMap<>();
             java.util.Map<Integer, String> encoderAnchorsBySlot = new java.util.HashMap<>();
+            java.util.Map<Integer, String> sound2LightAnchorsBySlot = new java.util.HashMap<>();
             if (matrixWorkspaceView != null) {
                 for (String anchor : matrixWorkspaceView.getFaderAnchors()) {
                     String[] parts = anchor.split(",");
@@ -912,6 +913,15 @@ public class MainWindow extends StackPane {
                         int col = Integer.parseInt(parts[1]);
                         int slotIdx = row * cols + col;
                         encoderAnchorsBySlot.put(slotIdx, anchor);
+                    }
+                }
+                for (String anchor : matrixWorkspaceView.getSound2LightAnchors()) {
+                    String[] parts = anchor.split(",");
+                    if (parts.length == 2) {
+                        int row = Integer.parseInt(parts[0]);
+                        int col = Integer.parseInt(parts[1]);
+                        int slotIdx = row * cols + col;
+                        sound2LightAnchorsBySlot.put(slotIdx, anchor);
                     }
                 }
             }
@@ -997,6 +1007,22 @@ public class MainWindow extends StackPane {
                             null,
                             MatrixTriggerMode.TOGGLE.name(),
                             "ENCODER"
+                    ));
+                }
+            }
+            for (var entry : sound2LightAnchorsBySlot.entrySet()) {
+                if (!savedIndices.contains(entry.getKey())) {
+                    String[] parts = entry.getValue().split(",");
+                    matrixButtonDtos.add(new MatrixButtonDataDto(
+                            entry.getKey(),
+                            Integer.parseInt(parts[0]),
+                            Integer.parseInt(parts[1]),
+                            "Sound2Light",
+                            MatrixButtonDefinition.DEFAULT_COLOR,
+                            MatrixTargetType.NONE.name(),
+                            null,
+                            MatrixTriggerMode.TOGGLE.name(),
+                            "SOUND2LIGHT"
                     ));
                 }
             }
@@ -1186,6 +1212,7 @@ public class MainWindow extends StackPane {
             }
             List<String> restoredFaders = new ArrayList<>();
             List<String> restoredEncoders = new ArrayList<>();
+            List<String> restoredSound2Lights = new ArrayList<>();
             if (data.matrixButtons() != null) {
                 for (MatrixButtonDataDto bDto : data.matrixButtons()) {
                     String controlType = bDto.effectiveControlType();
@@ -1193,6 +1220,8 @@ public class MainWindow extends StackPane {
                         restoredFaders.add(bDto.row() + "," + bDto.col());
                     } else if ("ENCODER".equals(controlType)) {
                         restoredEncoders.add(bDto.row() + "," + bDto.col());
+                    } else if ("SOUND2LIGHT".equals(controlType)) {
+                        restoredSound2Lights.add(bDto.row() + "," + bDto.col());
                     }
 
                     if (midiInputService != null && bDto.hasMidiBinding()) {
@@ -1234,7 +1263,7 @@ public class MainWindow extends StackPane {
                 }
             }
             if (matrixWorkspaceView != null) {
-                matrixWorkspaceView.restoreControls(restoredFaders, restoredEncoders);
+                matrixWorkspaceView.restoreControls(restoredFaders, restoredEncoders, restoredSound2Lights);
             }
         }
 

@@ -321,6 +321,9 @@ class MainWindowProjectPersistenceTest {
                 int encoderSlot = 2 * matrixView.getCols() + 3;
                 window.getMatrixService().assignTarget(encoderSlot, de.exit.jdmx.core.model.MatrixTargetType.CHASER, "chaser-enc", "Speed");
 
+                // Sound2Light-Button bei row=3, col=1
+                matrixView.createSound2LightAtSlot(3, 1);
+
                 // Projekt speichern
                 ProjectData data = window.buildCurrentProjectData();
                 new ProjectStorageService().saveProject(data, projectFile);
@@ -338,6 +341,7 @@ class MainWindowProjectPersistenceTest {
                 assertThat(matrixView.hasFaderAt(0, 2)).isTrue();
                 assertThat(matrixView.hasFaderAt(0, 4)).isTrue();
                 assertThat(matrixView.hasEncoderAt(2, 3)).isTrue();
+                assertThat(matrixView.hasSound2LightAt(3, 1)).isTrue();
 
                 var restoredFaderBtn = window.getMatrixService().getGrid().getButton(faderSlot);
                 assertThat(restoredFaderBtn).isNotNull();

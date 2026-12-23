@@ -849,6 +849,15 @@ public class MatrixWorkspaceView extends SplitPane {
     }
 
     /**
+     * Liefert alle aktuell gesetzten Sound2Light-Anker im Format {@code "row,col"}.
+     *
+     * @return unveränderliche Menge der Sound2Light-Anker
+     */
+    public Set<String> getSound2LightAnchors() {
+        return Collections.unmodifiableSet(new HashSet<>(sound2LightAnchors));
+    }
+
+    /**
      * Liefert die aktuelle Spaltenanzahl des Matrix-Rasters.
      *
      * @return Spaltenanzahl
@@ -867,22 +876,39 @@ public class MatrixWorkspaceView extends SplitPane {
         encoderAnchors.clear();
         encoderLabels.clear();
         encoderControls.clear();
+        sound2LightAnchors.clear();
         rebuildGridCells();
     }
 
     /**
      * Stellt Fader- und Encoder-Anker aus einem geladenen Projekt wieder her und baut das Raster neu auf.
      *
-     * @param faders   Fader-Anker im Format {@code "topRow:col"}
-     * @param encoders Encoder-Anker im Format {@code "row:col"}
+     * @param faders   Fader-Anker im Format {@code "topRow,col"}
+     * @param encoders Encoder-Anker im Format {@code "row,col"}
      */
     public void restoreControls(java.util.Collection<String> faders, java.util.Collection<String> encoders) {
+        restoreControls(faders, encoders, List.of());
+    }
+
+    /**
+     * Stellt Fader-, Encoder- und Sound2Light-Anker aus einem geladenen Projekt wieder her und baut das Raster neu auf.
+     *
+     * @param faders       Fader-Anker im Format {@code "topRow,col"}
+     * @param encoders     Encoder-Anker im Format {@code "row,col"}
+     * @param sound2Lights Sound2Light-Anker im Format {@code "row,col"}
+     */
+    public void restoreControls(
+            java.util.Collection<String> faders,
+            java.util.Collection<String> encoders,
+            java.util.Collection<String> sound2Lights
+    ) {
         faderAnchors.clear();
         faderLabels.clear();
         faderControls.clear();
         encoderAnchors.clear();
         encoderLabels.clear();
         encoderControls.clear();
+        sound2LightAnchors.clear();
         if (faders != null) {
             for (String anchor : faders) {
                 faderAnchors.add(anchor);
@@ -894,6 +920,9 @@ public class MatrixWorkspaceView extends SplitPane {
                 encoderAnchors.add(anchor);
                 encoderLabels.put(anchor, I18n.get("matrix.encoder.default_name"));
             }
+        }
+        if (sound2Lights != null) {
+            sound2LightAnchors.addAll(sound2Lights);
         }
         rebuildGridCells();
     }
