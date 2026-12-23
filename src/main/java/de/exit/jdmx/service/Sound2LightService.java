@@ -672,13 +672,13 @@ public class Sound2LightService {
         state[5] = lerp(state[5], targetTilt, moveAlpha);
 
         int strobeDmx = applyStrobeProfile(out.strobe(), profile.allowStrobe());
-        // HTP für Dimmer: nur setzen, wenn höher als aktueller Wert (einfache HTP-Annäherung über Intensity)
-        dmxService.setIntensity(fi, Math.max(0.0, Math.min(1.0, state[0] / 255.0)));
-        // LTP für Farbe, Pan/Tilt und Strobe (Strobe niemals glätten)
+        double dimScale = Math.max(0.0, Math.min(1.0, state[0] / 255.0));
+        // Erst Intensity setzen, dann Farbe bereits mit dimScale skaliert setzen (verhindert 255<->0 Flackern bei Fixtures ohne eigenen Dimmer-Kanal)
+        dmxService.setIntensity(fi, dimScale);
         dmxService.setColor(fi, javafx.scene.paint.Color.rgb(
-                (int) Math.round(state[1]),
-                (int) Math.round(state[2]),
-                (int) Math.round(state[3])));
+                (int) Math.round(state[1] * dimScale),
+                (int) Math.round(state[2] * dimScale),
+                (int) Math.round(state[3] * dimScale)));
         dmxService.setPosition(fi,
                 Math.max(0.0, Math.min(1.0, state[4] / 255.0)),
                 Math.max(0.0, Math.min(1.0, state[5] / 255.0)));
