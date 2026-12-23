@@ -559,6 +559,14 @@ public class Sound2LightService {
     }
 
     private FixtureRole mapRole(FixtureInstance fi) {
+        if (fi.getActiveMode() != null && fi.getActiveMode().getChannels() != null) {
+            for (var ch : fi.getActiveMode().getChannels()) {
+                String chStr = ch.toString().toUpperCase();
+                if (chStr.contains("PAN") || chStr.contains("TILT")) {
+                    return FixtureRole.MOVING_HEAD;
+                }
+            }
+        }
         String model = fi.getDefinition() != null && fi.getDefinition().getModel() != null
                 ? fi.getDefinition().getModel()
                 : "";
