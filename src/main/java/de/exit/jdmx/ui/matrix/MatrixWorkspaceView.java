@@ -85,6 +85,8 @@ public class MatrixWorkspaceView extends SplitPane {
     private final Set<String> encoderAnchors = new HashSet<>();
     private final Set<String> sound2LightAnchors = new HashSet<>();
     private final de.exit.jdmx.service.Sound2LightService sound2LightService = new de.exit.jdmx.service.Sound2LightService();
+    private java.util.function.Consumer<javafx.scene.Node> onShowOverlay;
+    private Runnable onHideOverlay;
     private final Map<String, String> encoderLabels = new HashMap<>();
     private final Map<Integer, MatrixFaderCanvas> faderControls = new HashMap<>();
     private final Map<Integer, HardwareEncoder> encoderControls = new HashMap<>();
@@ -753,6 +755,17 @@ public class MatrixWorkspaceView extends SplitPane {
         sound2LightService.bindDmxAndFixtures(dmxService, explorerService);
     }
 
+    /**
+     * Setzt die Handler zum zentrierten Anzeigen und Schließen von In-App-Overlays über das Hauptfenster.
+     *
+     * @param onShowOverlay Handler zum Anzeigen eines Overlay-Nodes
+     * @param onHideOverlay Handler zum Schließen des Overlays
+     */
+    public void setOverlayHandlers(java.util.function.Consumer<javafx.scene.Node> onShowOverlay, Runnable onHideOverlay) {
+        this.onShowOverlay = onShowOverlay;
+        this.onHideOverlay = onHideOverlay;
+    }
+
     private StackPane createSound2LightCard(int row, int col) {
         StackPane card = new StackPane();
         card.setPrefSize(BUTTON_SIZE, BUTTON_SIZE);
@@ -886,9 +899,10 @@ public class MatrixWorkspaceView extends SplitPane {
     }
 
     private void showSound2LightOverlay() {
-        final Sound2LightSettingsOverlay[] holder = new Sound2LightSettingsOverlay[1];
-        holder[0] = new Sound2LightSettingsOverlay(sound2LightService, () -> getChildren().remove(holder[0]));
-        getChildren().add(holder[0]);
+        if (onShowOverlay != null) {
+            Sound2LightSettingsOverlay overlay = new Sound2LightSettingsOverlay(sound2LightService, onHideOverlay);
+            onShowOverlay.accept(overlay);
+        }
     }
 
     /**

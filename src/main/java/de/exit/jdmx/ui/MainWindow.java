@@ -393,6 +393,7 @@ public class MainWindow extends StackPane {
         this.matrixService = new MatrixService(dmxService, stageWorkspaceView.getSceneService(), stageWorkspaceView.getChaserService());
         this.matrixWorkspaceView = new MatrixWorkspaceView(matrixService, stageWorkspaceView.getExplorerService(), stageWorkspaceView.getSceneService(), stageWorkspaceView.getChaserService());
         this.matrixWorkspaceView.bindSound2Light(dmxService, stageWorkspaceView.getExplorerService());
+        this.matrixWorkspaceView.setOverlayHandlers(this::showOverlay, this::hideOverlay);
         matrixWorkspaceView.getProjectExplorerView().setMainWindow(this);
         tabViews[2] = matrixWorkspaceView;
 
