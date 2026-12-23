@@ -616,7 +616,7 @@ public class Sound2LightService {
                         dmxService.setStrobe(fi, 0.0);
                         continue;
                     }
-                    applyFixtureOutput(fi, i, out, profile, dimmerAlpha, colorAlpha, moveAlpha);
+                    applyFixtureOutput(fi, i, lightingFrame, out, profile, dimmerAlpha, colorAlpha, moveAlpha);
                 }
             });
         } finally {
@@ -691,6 +691,7 @@ public class Sound2LightService {
     private void applyFixtureOutput(
             FixtureInstance fi,
             int fixtureIdx,
+            LightingFrame lightingFrame,
             FixtureOutput out,
             de.exit.sound2light.api.GroupProfile profile,
             double dimmerAlpha,
@@ -698,12 +699,13 @@ public class Sound2LightService {
             double moveAlpha
     ) {
         double[] state = smoothedFixtureState.computeIfAbsent(fi.getId(), k -> new double[]{0, 0, 0, 0, 128, 128});
+        int baseColorIndex = lightingFrame != null ? lightingFrame.colorIndex() : out.colorIndex();
         int colorOffset = switch (profile.colorRole()) {
             case ACCENT -> 3;
             case MIXED -> (fixtureIdx % 2 == 0) ? 0 : 3;
             default -> 0;
         };
-        int[] rgb = COLOR_PALETTE[Math.floorMod(out.colorIndex() + colorOffset, COLOR_PALETTE.length)];
+        int[] rgb = COLOR_PALETTE[Math.floorMod(baseColorIndex + colorOffset, COLOR_PALETTE.length)];
 
         double dimmerFactor = switch (profile.dimmerMode()) {
             case OFF -> 0.0;
