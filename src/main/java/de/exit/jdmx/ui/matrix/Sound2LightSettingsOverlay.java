@@ -107,6 +107,19 @@ public class Sound2LightSettingsOverlay extends StackPane {
         // Device Groups Tabelle / Liste
         Label groupsHeader = new Label("Device Groups");
         groupsHeader.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #F4F4F5;");
+        de.exit.jdmx.ui.icon.LucideIcon helpIcon = new de.exit.jdmx.ui.icon.LucideIcon(
+                "help-circle", 14, javafx.scene.paint.Color.web("#A1A1AA"));
+        javafx.scene.control.Tooltip helpTip = new javafx.scene.control.Tooltip(
+                "Farb-Rolle: PRIMARY (Hauptfarbe), ACCENT (Gegenfarbe), MIXED (abwechselnd)\n"
+                        + "Dimmer-Modus: BASE (ruhiges Basislicht), BEAT_PULSE (alle pulsen im Takt), SPLIT (Hälfte ruhig, Hälfte pulst im Takt), OFF (dunkel)\n"
+                        + "Pan / Tilt invertieren: Spiegelt die Bewegung (z. B. für links/rechts an der U-Traverse)\n"
+                        + "Phasenversatz: Zeitlicher Versatz (0°, 90°, 180°) für Wellen/Symmetrie\n"
+                        + "Strobe erlaubt: Erlaubt der Gruppe Strobe-Bursts bei Peaks"
+        );
+        helpTip.setShowDelay(javafx.util.Duration.millis(150));
+        javafx.scene.control.Tooltip.install(helpIcon, helpTip);
+        HBox groupsHeaderRow = new HBox(6, groupsHeader, helpIcon);
+        groupsHeaderRow.setAlignment(Pos.CENTER_LEFT);
         VBox groupsListBox = new VBox(6);
         var groups = sound2LightService.getDeviceGroups();
         if (groups.isEmpty()) {
@@ -123,7 +136,7 @@ public class Sound2LightSettingsOverlay extends StackPane {
         groupsScroll.setPrefHeight(160);
         groupsScroll.setStyle("-fx-background: #18181B; -fx-background-color: #18181B; -fx-border-color: #2E2E2E; -fx-border-radius: 4;");
 
-        card.getChildren().addAll(header, audioLabel, audioBox, moodRow, metersBox, locksBox, groupsHeader, groupsScroll);
+        card.getChildren().addAll(header, audioLabel, audioBox, moodRow, metersBox, locksBox, groupsHeaderRow, groupsScroll);
         getChildren().add(card);
 
         setOnMouseClicked(e -> {
