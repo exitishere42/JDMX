@@ -398,40 +398,58 @@ public class Sound2LightService {
 
     private void runLinuxPulseLoopback() {
         String monitorDevice = resolveLinuxDefaultMonitor();
-        Process proc = null;
-        try {
-            ProcessBuilder pb = new ProcessBuilder(
-                    "parec", "--device=" + monitorDevice, "--format=s16le", "--rate=44100", "--channels=1"
-            );
-            proc = pb.start();
-            activeAudioProcess = proc;
-            try (var in = proc.getInputStream()) {
-                byte[] buffer = new byte[2048];
-                float[] samples = new float[1024];
-                while (enabled.get() && !Thread.currentThread().isInterrupted()) {
-                    int read = in.readNBytes(buffer, 0, buffer.length);
-                    if (read <= 0) {
-                        break;
+        String[][] candidates = monitorDevice != null
+                ? new String[][]{
+                        {"parec", "--device=" + monitorDevice, "--format=s16le", "--rate=44100", "--channels=1"},
+                        {"parec", "--format=s16le", "--rate=44100", "--channels=1"},
+                        {"pw-record", "--format=s16", "--rate=44100", "--channels=1", "-"}
+                }
+                : new String[][]{
+                        {"parec", "--format=s16le", "--rate=44100", "--channels=1"},
+                        {"pw-record", "--format=s16", "--rate=44100", "--channels=1", "-"}
+                };
+
+        for (String[] cmd : candidates) {
+            if (!enabled.get() || Thread.currentThread().isInterrupted()) {
+                break;
+            }
+            Process proc = null;
+            try {
+                proc = new ProcessBuilder(cmd).start();
+                activeAudioProcess = proc;
+                try (var in = proc.getInputStream()) {
+                    byte[] buffer = new byte[2048];
+                    float[] samples = new float[1024];
+                    boolean receivedAny = false;
+                    while (enabled.get() && !Thread.currentThread().isInterrupted()) {
+                        int read = in.readNBytes(buffer, 0, buffer.length);
+                        if (read <= 0) {
+                            break;
+                        }
+                        receivedAny = true;
+                        int sampleCount = read / 2;
+                        for (int i = 0; i < sampleCount; i++) {
+                            int low = buffer[i * 2] & 0xFF;
+                            int high = buffer[i * 2 + 1];
+                            short pcm = (short) ((high << 8) | low);
+                            samples[i] = pcm / 32768.0f;
+                        }
+                        if (sampleCount == samples.length) {
+                            pushSamples(samples, SAMPLE_RATE, System.currentTimeMillis());
+                        }
                     }
-                    int sampleCount = read / 2;
-                    for (int i = 0; i < sampleCount; i++) {
-                        int low = buffer[i * 2] & 0xFF;
-                        int high = buffer[i * 2 + 1];
-                        short pcm = (short) ((high << 8) | low);
-                        samples[i] = pcm / 32768.0f;
-                    }
-                    if (sampleCount == samples.length) {
-                        pushSamples(samples, SAMPLE_RATE, System.currentTimeMillis());
+                    if (receivedAny) {
+                        return;
                     }
                 }
+            } catch (Exception ignored) {
+            } finally {
+                if (proc != null) {
+                    proc.destroyForcibly();
+                }
             }
-        } catch (Exception ignored) {
-        } finally {
-            if (proc != null) {
-                proc.destroyForcibly();
-            }
-            stopAudioCapture();
         }
+        stopAudioCapture();
     }
 
     private static String resolveLinuxDefaultMonitor() {
@@ -445,7 +463,7 @@ public class Sound2LightService {
             }
         } catch (Exception ignored) {
         }
-        return "@DEFAULT_MONITOR@";
+        return null;
     }
 
     private TargetDataLine openTargetLine(AudioFormat format) throws Exception {
