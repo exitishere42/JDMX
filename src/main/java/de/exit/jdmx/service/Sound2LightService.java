@@ -559,6 +559,21 @@ public class Sound2LightService {
     }
 
     private FixtureRole mapRole(FixtureInstance fi) {
+        String qxfType = fi.getDefinition() != null && fi.getDefinition().getType() != null
+                ? fi.getDefinition().getType().name().toLowerCase()
+                : "";
+        if (qxfType.contains("moving") || qxfType.contains("head") || qxfType.contains("scanner")) {
+            return FixtureRole.MOVING_HEAD;
+        }
+        if (qxfType.contains("bar") || qxfType.contains("strip")) {
+            return FixtureRole.BAR;
+        }
+        if (qxfType.contains("spot")) {
+            return FixtureRole.SPOT;
+        }
+        if (qxfType.contains("color") || qxfType.contains("par") || qxfType.contains("wash")) {
+            return FixtureRole.PAR_WASH;
+        }
         if (fi.getActiveMode() != null && fi.getActiveMode().getChannels() != null) {
             for (var ch : fi.getActiveMode().getChannels()) {
                 String chStr = ch.toString().toUpperCase();
