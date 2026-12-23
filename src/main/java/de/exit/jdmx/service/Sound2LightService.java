@@ -576,11 +576,16 @@ public class Sound2LightService {
         double dimmerAlpha = Math.min(1.0, dt * 6.0);
         double colorAlpha = Math.min(1.0, dt * 3.5);
         double moveAlpha = Math.min(1.0, dt * 10.0);
-        for (int i = 0; i < outputs.size() && i < fixtures.size(); i++) {
-            FixtureOutput out = outputs.get(i);
-            FixtureInstance fi = fixtures.get(i);
-            de.exit.sound2light.api.GroupProfile profile = resolveGroupProfile(fi, groups);
-            applyFixtureOutput(fi, i, out, profile, dimmerAlpha, colorAlpha, moveAlpha);
+        dmxService.setSuppressAutoSend(true);
+        try {
+            for (int i = 0; i < outputs.size() && i < fixtures.size(); i++) {
+                FixtureOutput out = outputs.get(i);
+                FixtureInstance fi = fixtures.get(i);
+                de.exit.sound2light.api.GroupProfile profile = resolveGroupProfile(fi, groups);
+                applyFixtureOutput(fi, i, out, profile, dimmerAlpha, colorAlpha, moveAlpha);
+            }
+        } finally {
+            dmxService.setSuppressAutoSend(false);
         }
     }
 

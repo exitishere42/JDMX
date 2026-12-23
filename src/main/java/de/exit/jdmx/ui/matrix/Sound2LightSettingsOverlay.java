@@ -39,22 +39,26 @@ public class Sound2LightSettingsOverlay extends StackPane {
         setAlignment(Pos.CENTER);
 
         VBox card = new VBox(14);
-        card.setMaxWidth(680);
+        card.getStyleClass().add("modal-card");
+        card.setMaxWidth(720);
         card.setMaxHeight(580);
-        card.setPadding(new Insets(18));
-        card.setStyle("-fx-background-color: #1E1E1E; -fx-background-radius: 6; -fx-border-color: #2E2E2E; -fx-border-radius: 6; -fx-border-width: 1;");
+        card.setPadding(new Insets(20));
+        card.setStyle("-fx-background-color: #1E1E1E; -fx-background-radius: 4; -fx-border-color: #27272A; -fx-border-radius: 4; -fx-border-width: 1;");
 
         // Header
-        HBox header = new HBox(8);
+        HBox header = new HBox(10);
         header.setAlignment(Pos.CENTER_LEFT);
+        de.exit.jdmx.ui.icon.LucideIcon titleIcon = new de.exit.jdmx.ui.icon.LucideIcon(
+                "audio-waveform", 16, javafx.scene.paint.Color.web("#38BDF8"));
         Label title = new Label("Sound2Light");
         title.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #F4F4F5;");
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        Button closeBtn = new Button("✕");
-        closeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: #A1A1AA; -fx-font-size: 13px; -fx-cursor: hand;");
+        Button closeBtn = new Button();
+        closeBtn.setGraphic(new de.exit.jdmx.ui.icon.LucideIcon("x", 16, javafx.scene.paint.Color.web("#A1A1AA")));
+        closeBtn.setStyle("-fx-background-color: transparent; -fx-padding: 4; -fx-cursor: hand;");
         closeBtn.setOnAction(e -> close(onClose));
-        header.getChildren().addAll(title, spacer, closeBtn);
+        header.getChildren().addAll(titleIcon, title, spacer, closeBtn);
 
         // Audioquelle
         Label audioLabel = new Label("Audioquelle");

@@ -179,11 +179,24 @@ public class DmxService implements AutoCloseable {
      * @param channel       1-basierte Kanalnummer (1 bis 512)
      * @param value         DMX-Wert (0 bis 255)
      */
+    private volatile boolean suppressAutoSend = false;
+
+    /**
+     * Aktiviert oder deaktiviert das automatische Sofort-Senden bei Einzel-Updates (z. B. für 40-Hz-Batch-Loops).
+     *
+     * @param suppress {@code true}, um nur in den Buffer zu schreiben
+     */
+    public void setSuppressAutoSend(boolean suppress) {
+        this.suppressAutoSend = suppress;
+    }
+
     public void setChannel(int universeIndex, int channel, int value) {
         validateUniverseIndex(universeIndex);
         AppLogger.dmx("setChannel -> Uni=%d, Ch=%d, Val=%d", universeIndex + 1, channel, value);
         universes[universeIndex].setChannel(channel, value);
-        sendUniverseAsync(universeIndex);
+        if (!suppressAutoSend) {
+            sendUniverseAsync(universeIndex);
+        }
     }
 
     /**
@@ -273,7 +286,9 @@ public class DmxService implements AutoCloseable {
             }
         }
 
-        sendUniverseAsync(uniIdx);
+        if (!suppressAutoSend) {
+            sendUniverseAsync(uniIdx);
+        }
     }
 
     /**
@@ -314,7 +329,9 @@ public class DmxService implements AutoCloseable {
             }
         }
 
-        sendUniverseAsync(uniIdx);
+        if (!suppressAutoSend) {
+            sendUniverseAsync(uniIdx);
+        }
     }
 
     /**
@@ -378,7 +395,9 @@ public class DmxService implements AutoCloseable {
             }
         }
 
-        sendUniverseAsync(uniIdx);
+        if (!suppressAutoSend) {
+            sendUniverseAsync(uniIdx);
+        }
     }
 
     /**
@@ -415,7 +434,9 @@ public class DmxService implements AutoCloseable {
             }
         }
 
-        sendUniverseAsync(uniIdx);
+        if (!suppressAutoSend) {
+            sendUniverseAsync(uniIdx);
+        }
     }
 
     /**
