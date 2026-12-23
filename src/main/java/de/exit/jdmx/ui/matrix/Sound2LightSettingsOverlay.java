@@ -115,12 +115,22 @@ public class Sound2LightSettingsOverlay extends VBox {
         HBox footer = new HBox(10);
         footer.setAlignment(Pos.CENTER_RIGHT);
         footer.setPadding(new Insets(4, 0, 0, 0));
+
+        Button btnResetOverrides = new Button("Overrides zurücksetzen");
+        btnResetOverrides.getStyleClass().add("settings-btn-secondary");
+        btnResetOverrides.setGraphic(new LucideIcon("rotate-ccw", 14, Color.web("#9CA3AF")));
+        btnResetOverrides.setPrefHeight(32);
+        btnResetOverrides.setOnAction(e -> sound2LightService.clearManualOverrides());
+
+        Region footerSpacer = new Region();
+        HBox.setHgrow(footerSpacer, Priority.ALWAYS);
+
         Button btnClose = new Button("Schließen");
         btnClose.getStyleClass().add("settings-btn-primary");
         btnClose.setGraphic(new LucideIcon("check", 14, StudioTheme.COLOR_ICON_GREEN));
         btnClose.setPrefHeight(32);
         btnClose.setOnAction(e -> close(onClose));
-        footer.getChildren().add(btnClose);
+        footer.getChildren().addAll(btnResetOverrides, footerSpacer, btnClose);
 
         getChildren().addAll(header, audioSection, div1, moodRow, metersBox, locksRow, div2, groupsSection, footer);
 

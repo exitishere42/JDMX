@@ -268,6 +268,15 @@ public class Sound2LightService {
     }
 
     /**
+     * Hebt alle manuellen JDMX-Overrides auf, sodass alle aktiven Gruppen wieder von Sound2Light gesteuert werden.
+     */
+    public void clearManualOverrides() {
+        if (dmxService != null) {
+            dmxService.clearManualOverrides();
+        }
+    }
+
+    /**
      * Liefert alle konfigurierten Device Groups aus dem {@link ProjectExplorerService}.
      *
      * @return Liste der Gruppen-Items
