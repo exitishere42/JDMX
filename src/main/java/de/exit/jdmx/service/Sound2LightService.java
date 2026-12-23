@@ -342,9 +342,16 @@ public class Sound2LightService {
             return;
         }
         audioCaptureThread = new Thread(() -> {
-            if ("PC-Sound".equals(selectedAudioSource) && isLinux()) {
-                runLinuxPulseLoopback();
-                return;
+            if ("PC-Sound".equals(selectedAudioSource)) {
+                if (isLinux()) {
+                    runLinuxPulseLoopback();
+                    return;
+                }
+                if (isWindows()) {
+                    WindowsWasapiLoopback.captureLoop(enabled::get,
+                            (samples, sr) -> pushSamples(samples, sr, System.currentTimeMillis()));
+                    return;
+                }
             }
             AudioFormat format = new AudioFormat((float) SAMPLE_RATE, 16, 1, true, false);
             try {
@@ -383,6 +390,10 @@ public class Sound2LightService {
 
     private static boolean isLinux() {
         return System.getProperty("os.name", "").toLowerCase().contains("linux");
+    }
+
+    private static boolean isWindows() {
+        return System.getProperty("os.name", "").toLowerCase().contains("win");
     }
 
     private void runLinuxPulseLoopback() {
