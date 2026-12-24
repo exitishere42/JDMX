@@ -75,6 +75,7 @@ public class MatrixButtonContextMenu extends Popup {
     private Runnable onLearnCancelled;
     private Runnable onDeleteRequested;
     private boolean faderCreateEnabled = true;
+    private boolean sound2LightCreateEnabled = true;
     private boolean motorFaderEnabled = false;
     private boolean isLearning = false;
     private Window ownerWindow;
@@ -152,6 +153,10 @@ public class MatrixButtonContextMenu extends Popup {
         sound2LightRow.getChildren().addAll(sound2LightIcon, sound2LightText);
         sound2LightRow.setOnMouseEntered(e -> subPopup.hide());
         sound2LightRow.setOnMouseClicked(e -> {
+            if (!sound2LightCreateEnabled) {
+                e.consume();
+                return;
+            }
             subPopup.hide();
             hide();
             if (onAddSound2LightRequested != null) {
@@ -273,7 +278,7 @@ public class MatrixButtonContextMenu extends Popup {
 
         this.learnIconHolder = new StackPane();
         learnIconHolder.setPrefSize(16, 16);
-        learnIconHolder.getChildren().setAll(new LucideIcon("circle", 13, Color.web("#9CA3AF")));
+        learnIconHolder.getChildren().setAll(new LucideIcon("disc", 13, Color.web("#9CA3AF")));
 
         this.learnLabel = new Label("MIDI Learn");
         learnLabel.getStyleClass().add("timeline-context-label");
@@ -386,14 +391,14 @@ public class MatrixButtonContextMenu extends Popup {
 
     private void resetLearnState() {
         isLearning = false;
-        learnIconHolder.getChildren().setAll(new LucideIcon("circle", 13, Color.web("#9CA3AF")));
+        learnIconHolder.getChildren().setAll(new LucideIcon("disc", 13, Color.web("#9CA3AF")));
         learnLabel.setText("MIDI Learn");
     }
 
     private void startLearnState() {
         isLearning = true;
         setAutoHide(true);
-        learnIconHolder.getChildren().setAll(new LucideIcon("circle", 13, Color.web("#EF4444")));
+        learnIconHolder.getChildren().setAll(new LucideIcon("disc", 13, Color.web("#EF4444")));
         learnLabel.setText("Record...");
     }
 
@@ -598,6 +603,17 @@ public class MatrixButtonContextMenu extends Popup {
      */
     public void setOnCreateEncoderRequested(Runnable callback) {
         this.onCreateEncoderRequested = callback;
+    }
+
+    /**
+     * Aktiviert oder deaktiviert den Eintrag „S2L hinzufügen“ (maximal 1 Sound2Light-Engine pro Matrix).
+     *
+     * @param enabled {@code true}, wenn noch keine Sound2Light-Engine vorhanden ist
+     */
+    public void setSound2LightCreateEnabled(boolean enabled) {
+        this.sound2LightCreateEnabled = enabled;
+        sound2LightRow.setOpacity(enabled ? 1.0 : 0.42);
+        sound2LightRow.setDisable(!enabled);
     }
 
     /**

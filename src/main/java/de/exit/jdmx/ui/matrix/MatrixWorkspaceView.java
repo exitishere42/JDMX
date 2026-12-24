@@ -437,6 +437,7 @@ public class MatrixWorkspaceView extends SplitPane {
                             menu.setOnCreateEncoderRequested(() ->
                                     createEncoderAtSlot(targetRow, targetCol, I18n.get("matrix.encoder.default_name")));
                             menu.setOnAddSound2LightRequested(() -> createSound2LightAtSlot(targetRow, targetCol));
+                            menu.setSound2LightCreateEnabled(sound2LightAnchors.isEmpty());
                             menu.showMenu(slotOutline.getScene().getWindow(), e.getScreenX(), e.getScreenY());
                         }
                         e.consume();
@@ -459,11 +460,17 @@ public class MatrixWorkspaceView extends SplitPane {
         padButton.getStyleClass().add("matrix-pad-btn");
 
         padButton.setOnMousePressed(e -> {
+            if (e.isControlDown()) {
+                return;
+            }
             if (e.isPrimaryButtonDown()) {
                 pressSlotButton(def.index());
             }
         });
         padButton.setOnMouseReleased(e -> {
+            if (e.isControlDown()) {
+                return;
+            }
             MatrixButtonDefinition current = matrixService.getGrid().getButton(def.index());
             if (current == null || current.triggerMode() != de.exit.jdmx.core.model.MatrixTriggerMode.TOGGLE) {
                 releaseSlotButton(def.index());
@@ -484,6 +491,7 @@ public class MatrixWorkspaceView extends SplitPane {
                 menu.setOnCreateFaderRequested(() -> createFaderAtSlot(row, col, def.name()));
                 menu.setOnCreateEncoderRequested(() -> createEncoderAtSlot(row, col, def.name()));
                 menu.setOnAddSound2LightRequested(() -> createSound2LightAtSlot(row, col));
+                menu.setSound2LightCreateEnabled(sound2LightAnchors.isEmpty());
                 menu.setOnMidiLearnRequested(() ->
                         midiInputService.startLearn(def.index(), binding ->
                                 javafx.application.Platform.runLater(menu::markMidiLearned)));
@@ -622,9 +630,20 @@ public class MatrixWorkspaceView extends SplitPane {
         if (row <= 0 || col < 0) {
             return false;
         }
-        return !faderAnchors.contains(key(row - 1, col))
-                && !faderAnchors.contains(key(row, col))
-                && !(row > 1 && faderAnchors.contains(key(row - 2, col)));
+        String topKey = key(row - 1, col);
+        String bottomKey = key(row, col);
+        if (faderAnchors.contains(topKey) || faderAnchors.contains(bottomKey)
+                || (row > 1 && faderAnchors.contains(key(row - 2, col)))) {
+            return false;
+        }
+        if (encoderAnchors.contains(topKey) || encoderAnchors.contains(bottomKey)
+                || sound2LightAnchors.contains(topKey) || sound2LightAnchors.contains(bottomKey)) {
+            return false;
+        }
+        int cols = Math.max(1, currentCols);
+        int topIndex = (row - 1) * cols + col;
+        MatrixButtonDefinition topBtn = matrixService.getGrid().getButton(topIndex);
+        return topBtn == null || !topBtn.isAssigned();
     }
 
     /**
@@ -724,7 +743,10 @@ public class MatrixWorkspaceView extends SplitPane {
      * @param col Spaltenposition
      */
     public void createSound2LightAtSlot(int row, int col) {
-        int slotIndex = row * getCols() + col;
+        if (!sound2LightAnchors.isEmpty()) {
+            return;
+        }
+        int slotIndex = row * Math.max(1, currentCols) + col;
         matrixService.clearButton(slotIndex);
         sound2LightAnchors.add(key(row, col));
         rebuildGridCells();
@@ -833,6 +855,10 @@ public class MatrixWorkspaceView extends SplitPane {
                 }));
 
         card.setOnMouseClicked(e -> {
+            if (e.isControlDown()) {
+                e.consume();
+                return;
+            }
             if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
                 sound2LightService.toggle();
                 refreshStyle.run();
@@ -1069,7 +1095,7 @@ public class MatrixWorkspaceView extends SplitPane {
         }
         int srcRow = Integer.parseInt(parts[0]);
         int srcCol = Integer.parseInt(parts[1]);
-        int cols = getCols();
+        int cols = Math.max(1, currentCols);
 
         if ("FADER".equals(type)) {
             if (!canCreateFaderAt(targetRow, targetCol)) {

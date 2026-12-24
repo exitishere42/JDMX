@@ -281,6 +281,13 @@ public class MatrixService {
     public void setTriggerMode(int index, MatrixTriggerMode mode) {
         MatrixButtonDefinition btn = grid.getButton(index);
         if (btn != null) {
+            if (btn.triggerMode() != mode) {
+                boolean wasActive = activeButtons.remove(index);
+                boolean wasFlash = flashPressedButtons.remove(index);
+                if (wasActive || wasFlash) {
+                    deactivateButton(index, btn);
+                }
+            }
             grid.setButton(btn.withTriggerMode(mode));
             notifyMatrixChanged();
         }
