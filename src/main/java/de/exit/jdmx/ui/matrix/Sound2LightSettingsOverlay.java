@@ -56,9 +56,9 @@ public class Sound2LightSettingsOverlay extends VBox {
         this.sound2LightService = sound2LightService;
 
         getStyleClass().add("settings-dialog-card");
-        setMinWidth(680);
-        setPrefWidth(720);
-        setMaxWidth(760);
+        setMinWidth(740);
+        setPrefWidth(780);
+        setMaxWidth(820);
         setMaxHeight(Region.USE_PREF_SIZE);
 
         // 1. Header (exakt wie RenameItemDialog)
@@ -111,7 +111,7 @@ public class Sound2LightSettingsOverlay extends VBox {
         Label spectrumTitle = new Label("Spektrum");
         spectrumTitle.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 12px; -fx-font-weight: bold;");
 
-        Canvas spectrumCanvas = new Canvas(676, 112);
+        Canvas spectrumCanvas = new Canvas(736, 112);
         VBox spectrumFrame = new VBox(spectrumCanvas);
         spectrumFrame.setStyle("-fx-background-color: #121212; -fx-background-radius: 4; -fx-border-color: #27272A; -fx-border-radius: 4; -fx-border-width: 1;");
         spectrumFrame.setPadding(new Insets(4));
@@ -453,59 +453,126 @@ public class Sound2LightSettingsOverlay extends VBox {
             emptyLbl.setStyle("-fx-font-size: 11px; -fx-text-fill: #71717A;");
             section.getChildren().add(emptyLbl);
         } else {
-            VBox groupsListBox = new VBox(6);
-            groupsListBox.setStyle("-fx-background-color: transparent;");
-            for (ExplorerItem group : groups) {
-                groupsListBox.getChildren().add(createGroupProfileRow(group));
+            javafx.scene.layout.GridPane tableHeader = createGroupTableGrid();
+            tableHeader.setPadding(new Insets(6, 10, 6, 10));
+            tableHeader.setStyle("-fx-background-color: #18181B; -fx-background-radius: 4 4 0 0;");
+
+            tableHeader.add(createColumnHeader("Aktiv", Pos.CENTER), 0, 0);
+            tableHeader.add(createColumnHeader("Gruppe", Pos.CENTER_LEFT), 1, 0);
+            tableHeader.add(createColumnHeader("Farbe", Pos.CENTER_LEFT), 2, 0);
+            tableHeader.add(createColumnHeader("Dimmer", Pos.CENTER_LEFT), 3, 0);
+            tableHeader.add(createColumnHeader("Phase", Pos.CENTER_LEFT), 4, 0);
+            tableHeader.add(createColumnHeader("Pan inv.", Pos.CENTER), 5, 0);
+            tableHeader.add(createColumnHeader("Tilt inv.", Pos.CENTER), 6, 0);
+            tableHeader.add(createColumnHeader("Strobe", Pos.CENTER), 7, 0);
+
+            VBox groupsListBox = new VBox(1);
+            groupsListBox.setStyle("-fx-background-color: #27272A;");
+            for (int i = 0; i < groups.size(); i++) {
+                groupsListBox.getChildren().add(createGroupProfileRow(groups.get(i), i));
             }
+
             ScrollPane groupsScroll = new ScrollPane(groupsListBox);
             groupsScroll.setFitToWidth(true);
-            groupsScroll.setMaxHeight(180);
-            groupsScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: transparent;");
-            section.getChildren().add(groupsScroll);
+            groupsScroll.setMaxHeight(190);
+            groupsScroll.setStyle("-fx-background-color: transparent; -fx-background: #18181B; -fx-border-color: transparent;");
+
+            VBox tableContainer = new VBox(0, tableHeader, createDivider(), groupsScroll);
+            tableContainer.setStyle("-fx-background-color: #18181B; -fx-background-radius: 4; -fx-border-color: #27272A; -fx-border-radius: 4; -fx-border-width: 1;");
+            section.getChildren().add(tableContainer);
         }
 
         return section;
     }
 
-    private HBox createGroupProfileRow(ExplorerItem group) {
+    private static javafx.scene.layout.GridPane createGroupTableGrid() {
+        javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane();
+        grid.setHgap(8);
+        grid.setAlignment(Pos.CENTER_LEFT);
+
+        double[] widths = {42, 130, 108, 130, 82, 58, 58, 54};
+        for (int i = 0; i < widths.length; i++) {
+            javafx.scene.layout.ColumnConstraints cc = new javafx.scene.layout.ColumnConstraints();
+            if (i == 1) {
+                cc.setMinWidth(widths[i]);
+                cc.setPrefWidth(widths[i]);
+                cc.setHgrow(Priority.ALWAYS);
+            } else {
+                cc.setMinWidth(widths[i]);
+                cc.setPrefWidth(widths[i]);
+                cc.setMaxWidth(widths[i]);
+            }
+            if (i == 0 || i >= 5) {
+                cc.setHalignment(javafx.geometry.HPos.CENTER);
+            }
+            grid.getColumnConstraints().add(cc);
+        }
+        return grid;
+    }
+
+    private static Label createColumnHeader(String text, Pos alignment) {
+        Label lbl = new Label(text);
+        lbl.setMaxWidth(Double.MAX_VALUE);
+        lbl.setAlignment(alignment);
+        lbl.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 11px; -fx-font-weight: bold;");
+        return lbl;
+    }
+
+    private javafx.scene.layout.GridPane createGroupProfileRow(ExplorerItem group, int rowIndex) {
         GroupProfile p = group.getSound2LightProfile();
 
         CheckBox enabledBox = createStyledCheckBox("", group.isSound2LightEnabled());
         enabledBox.setTooltip(new Tooltip("Gruppe aktiv / komplett ausschalten"));
 
         Label nameLbl = new Label(group.getName());
-        nameLbl.setMinWidth(95);
-        nameLbl.setMaxWidth(95);
+        nameLbl.setMaxWidth(Double.MAX_VALUE);
         nameLbl.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #E4E4E7;");
+        nameLbl.setTooltip(new Tooltip(group.getName()));
 
         ComboBox<GroupProfile.ColorRole> colorBox = new ComboBox<>();
         colorBox.getItems().setAll(GroupProfile.ColorRole.values());
         colorBox.setValue(p.colorRole());
+        colorBox.setMaxWidth(Double.MAX_VALUE);
 
         ComboBox<GroupProfile.DimmerMode> dimmerBox = new ComboBox<>();
         dimmerBox.getItems().setAll(GroupProfile.DimmerMode.values());
         dimmerBox.setValue(p.dimmerMode());
+        dimmerBox.setMaxWidth(Double.MAX_VALUE);
 
         ComboBox<Double> phaseBox = new ComboBox<>();
         phaseBox.getItems().setAll(0.0, 90.0, 180.0);
+        phaseBox.setConverter(new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(Double v) {
+                return v != null ? Math.round(v) + "°" : "0°";
+            }
+
+            @Override
+            public Double fromString(String s) {
+                return s != null ? Double.parseDouble(s.replace("°", "").trim()) : 0.0;
+            }
+        });
         phaseBox.setValue(p.phaseOffsetDeg());
+        phaseBox.setMaxWidth(Double.MAX_VALUE);
 
-        CheckBox invPan = createStyledCheckBox("Pan", p.invertPan());
-        CheckBox invTilt = createStyledCheckBox("Tilt", p.invertTilt());
-        CheckBox allowStrobe = createStyledCheckBox("Strobe", p.allowStrobe());
+        CheckBox invPan = createStyledCheckBox("", p.invertPan());
+        invPan.setTooltip(new Tooltip("Pan invertieren"));
+        CheckBox invTilt = createStyledCheckBox("", p.invertTilt());
+        invTilt.setTooltip(new Tooltip("Tilt invertieren"));
+        CheckBox allowStrobe = createStyledCheckBox("", p.allowStrobe());
+        allowStrobe.setTooltip(new Tooltip("Strobe erlaubt"));
 
-        HBox controlsBox = new HBox(8, colorBox, dimmerBox, phaseBox, invPan, invTilt, allowStrobe);
-        controlsBox.setAlignment(Pos.CENTER_LEFT);
-        controlsBox.setDisable(!group.isSound2LightEnabled());
+        List<javafx.scene.Node> profileControls = List.of(colorBox, dimmerBox, phaseBox, invPan, invTilt, allowStrobe);
+        boolean initiallyEnabled = group.isSound2LightEnabled();
+        profileControls.forEach(c -> c.setDisable(!initiallyEnabled));
+        nameLbl.setOpacity(initiallyEnabled ? 1.0 : 0.45);
 
         enabledBox.setOnAction(e -> {
             boolean active = enabledBox.isSelected();
             group.setSound2LightEnabled(active);
-            controlsBox.setDisable(!active);
+            profileControls.forEach(c -> c.setDisable(!active));
             nameLbl.setOpacity(active ? 1.0 : 0.45);
         });
-        nameLbl.setOpacity(group.isSound2LightEnabled() ? 1.0 : 0.45);
 
         Runnable saveProfile = () -> group.setSound2LightProfile(new GroupProfile(
                 colorBox.getValue(),
@@ -523,10 +590,19 @@ public class Sound2LightSettingsOverlay extends VBox {
         invTilt.setOnAction(e -> saveProfile.run());
         allowStrobe.setOnAction(e -> saveProfile.run());
 
-        HBox row = new HBox(8, enabledBox, nameLbl, controlsBox);
-        row.setAlignment(Pos.CENTER_LEFT);
-        row.setPadding(new Insets(6, 8, 6, 8));
-        row.setStyle("-fx-background-color: #27272A; -fx-background-radius: 4;");
+        javafx.scene.layout.GridPane row = createGroupTableGrid();
+        row.setPadding(new Insets(6, 10, 6, 10));
+        String rowBg = (rowIndex % 2 == 0) ? "#1F1F23" : "#18181B";
+        row.setStyle("-fx-background-color: " + rowBg + ";");
+
+        row.add(enabledBox, 0, 0);
+        row.add(nameLbl, 1, 0);
+        row.add(colorBox, 2, 0);
+        row.add(dimmerBox, 3, 0);
+        row.add(phaseBox, 4, 0);
+        row.add(invPan, 5, 0);
+        row.add(invTilt, 6, 0);
+        row.add(allowStrobe, 7, 0);
         return row;
     }
 
