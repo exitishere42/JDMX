@@ -7,6 +7,7 @@ import de.exit.sound2light.api.FixtureOutput;
 import de.exit.sound2light.api.FixtureRole;
 import de.exit.sound2light.api.LightingFrame;
 import de.exit.sound2light.api.LightingLocks;
+import de.exit.sound2light.api.MotionRange;
 import de.exit.sound2light.api.MovementPattern;
 import de.exit.sound2light.api.MusicFrame;
 import de.exit.sound2light.api.Sound2LightEngine;
@@ -795,8 +796,8 @@ public class Sound2LightService {
         state[3] = lerp(state[3], rgb[2], colorAlpha);
 
         double phase = motionPhase + out.phaseOffset() + profile.phaseOffsetRad();
-        double targetPan = applyInvert(computePanTarget(out.movement(), phase), profile.invertPan());
-        double targetTilt = applyInvert(computeTiltTarget(out.movement(), phase), profile.invertTilt());
+        double targetPan = computePanTarget(out.movement(), phase, profile.invertPan());
+        double targetTilt = computeTiltTarget(out.movement(), phase, profile.invertTilt());
         state[4] = lerp(state[4], targetPan, moveAlpha);
         state[5] = lerp(state[5], targetTilt, moveAlpha);
 
@@ -814,27 +815,29 @@ public class Sound2LightService {
         dmxService.setStrobe(fi, strobeDmx > 0 ? 15.0 : 0.0);
     }
 
-    private double computePanTarget(MovementPattern pattern, double phase) {
-        if (pattern == null || pattern == MovementPattern.STATIC) {
-            return 128.0;
-        }
-        return switch (pattern) {
-            case CIRCLE -> 128.0 + Math.cos(phase) * 70.0;
-            case FIGURE_EIGHT -> 128.0 + Math.sin(phase) * 80.0;
-            case PAN_SWEEP -> 128.0 + Math.sin(phase * 0.7) * 90.0;
-            default -> 128.0;
-        };
+    /**
+     * Berechnet den Pan-DMX-Zielwert (0..255) über {@link MotionRange#stageDefault()}.
+     *
+     * @param pattern das Bewegungsmuster (bei {@code null} wird {@link MovementPattern#STATIC} verwendet)
+     * @param phase   aktuelle Bewegungsphase in Radiant
+     * @param invert  {@code true}, um die Bewegung zu invertieren
+     * @return Pan-DMX-Wert (0..255)
+     */
+    static double computePanTarget(MovementPattern pattern, double phase, boolean invert) {
+        MovementPattern safe = pattern != null ? pattern : MovementPattern.STATIC;
+        return MotionRange.stageDefault().computePanByte(phase, safe, 1.0, invert);
     }
 
-    private double computeTiltTarget(MovementPattern pattern, double phase) {
-        if (pattern == null || pattern == MovementPattern.STATIC) {
-            return 128.0;
-        }
-        return switch (pattern) {
-            case CIRCLE -> 128.0 + Math.sin(phase) * 55.0;
-            case FIGURE_EIGHT -> 128.0 + Math.sin(phase * 2.0) * 45.0;
-            case TILT_WAVE -> 128.0 + Math.cos(phase * 0.5) * 40.0;
-            default -> 128.0;
-        };
+    /**
+     * Berechnet den Tilt-DMX-Zielwert (0..255) über {@link MotionRange#stageDefault()}.
+     *
+     * @param pattern das Bewegungsmuster (bei {@code null} wird {@link MovementPattern#STATIC} verwendet)
+     * @param phase   aktuelle Bewegungsphase in Radiant
+     * @param invert  {@code true}, um die Bewegung zu invertieren
+     * @return Tilt-DMX-Wert (0..255)
+     */
+    static double computeTiltTarget(MovementPattern pattern, double phase, boolean invert) {
+        MovementPattern safe = pattern != null ? pattern : MovementPattern.STATIC;
+        return MotionRange.stageDefault().computeTiltByte(phase, safe, 1.0, invert);
     }
 }

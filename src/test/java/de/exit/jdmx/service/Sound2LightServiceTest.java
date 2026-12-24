@@ -184,4 +184,17 @@ class Sound2LightServiceTest {
         service.resetEnergyThresholds();
         assertThat(service.getEnergyThresholds()).isEqualTo(defaults);
     }
+
+    @Test
+    @DisplayName("Alle MovementPattern-Werte inkl. FAST_FIGURE_EIGHT, STAR_CROSS und BALLYHOO liefern gültige DMX-Werte über MotionRange")
+    void testAllMovementPatternsViaMotionRange() {
+        for (de.exit.sound2light.api.MovementPattern pattern : de.exit.sound2light.api.MovementPattern.values()) {
+            double pan = Sound2LightService.computePanTarget(pattern, 1.2, false);
+            double tilt = Sound2LightService.computeTiltTarget(pattern, 1.2, false);
+            assertThat(pan).isBetween(0.0, 255.0);
+            assertThat(tilt).isBetween(0.0, 255.0);
+        }
+        assertThat(Sound2LightService.computePanTarget(null, 1.2, false)).isCloseTo(128.0, org.assertj.core.data.Offset.offset(1.0));
+        assertThat(Sound2LightService.computeTiltTarget(null, 1.2, false)).isCloseTo(128.0, org.assertj.core.data.Offset.offset(1.0));
+    }
 }
