@@ -79,6 +79,8 @@ public class MatrixWorkspaceView extends SplitPane {
     private final List<Region> slotNodes = new ArrayList<>();
     private final List<Button> assignedButtons = new ArrayList<>();
     private final List<VBox> faderNodes = new ArrayList<>();
+    private static final javafx.scene.input.DataFormat MOVE_CONTROL_FORMAT =
+            new javafx.scene.input.DataFormat("application/x-jdmx-matrix-move");
     private final Set<String> faderAnchors = new HashSet<>();
     private final Map<String, String> faderLabels = new HashMap<>();
     private final List<VBox> encoderNodes = new ArrayList<>();
@@ -492,6 +494,7 @@ public class MatrixWorkspaceView extends SplitPane {
             e.consume();
         });
 
+        installCtrlDragSource(padButton, "BUTTON:" + row + "," + col);
         return padButton;
     }
 
@@ -548,6 +551,7 @@ public class MatrixWorkspaceView extends SplitPane {
             e.consume();
         });
 
+        installCtrlDragSource(card, "FADER:" + topRow + "," + col);
         return card;
     }
 
@@ -599,6 +603,7 @@ public class MatrixWorkspaceView extends SplitPane {
             e.consume();
         });
 
+        installCtrlDragSource(card, "ENCODER:" + row + "," + col);
         return card;
     }
 
@@ -844,6 +849,7 @@ public class MatrixWorkspaceView extends SplitPane {
             }
         });
 
+        installCtrlDragSource(card, "SOUND2LIGHT:" + row + "," + col);
         return card;
     }
 
@@ -1017,9 +1023,136 @@ public class MatrixWorkspaceView extends SplitPane {
         return midiInputService;
     }
 
+    private void installCtrlDragSource(Node node, String payload) {
+        node.setOnDragDetected(e -> {
+            if (!e.isControlDown()) {
+                return;
+            }
+            Dragboard db = node.startDragAndDrop(TransferMode.MOVE);
+            javafx.scene.input.ClipboardContent cc = new javafx.scene.input.ClipboardContent();
+            cc.put(MOVE_CONTROL_FORMAT, payload);
+            db.setContent(cc);
+            e.consume();
+        });
+    }
+
+    private boolean canMoveControlTo(String payload, int targetRow, int targetCol) {
+        if (payload == null) {
+            return false;
+        }
+        if (payload.startsWith("FADER:")) {
+            return canCreateFaderAt(targetRow, targetCol);
+        }
+        return true;
+    }
+
+    /**
+     * Verschiebt ein Matrix-Element (Button, Fader, Encoder oder Sound2Light) samt Ziel und MIDI-Binding.
+     *
+     * @param payload   codierte Quelle im Format {@code "TYPE:row,col"}
+     * @param targetRow Zielzeile (bei Fader: untere Zielzeile)
+     * @param targetCol Zielspalte
+     * @return {@code true}, wenn erfolgreich verschoben wurde
+     */
+    public boolean moveMatrixControl(String payload, int targetRow, int targetCol) {
+        if (payload == null) {
+            return false;
+        }
+        int sep = payload.indexOf(':');
+        if (sep < 0) {
+            return false;
+        }
+        String type = payload.substring(0, sep);
+        String[] parts = payload.substring(sep + 1).split(",");
+        if (parts.length != 2) {
+            return false;
+        }
+        int srcRow = Integer.parseInt(parts[0]);
+        int srcCol = Integer.parseInt(parts[1]);
+        int cols = getCols();
+
+        if ("FADER".equals(type)) {
+            if (!canCreateFaderAt(targetRow, targetCol)) {
+                return false;
+            }
+            int oldSlot = (srcRow + 1) * cols + srcCol;
+            int newTopRow = targetRow - 1;
+            int newSlot = targetRow * cols + targetCol;
+            String oldKey = key(srcRow, srcCol);
+            String newKey = key(newTopRow, targetCol);
+            if (!faderAnchors.remove(oldKey)) {
+                return false;
+            }
+            String label = faderLabels.remove(oldKey);
+            faderAnchors.add(newKey);
+            faderLabels.put(newKey, label != null ? label : I18n.get("matrix.fader.default_name"));
+            matrixService.moveButton(oldSlot, newSlot, targetRow, targetCol);
+            if (midiInputService != null) {
+                midiInputService.moveSlotBinding(oldSlot, newSlot);
+            }
+            rebuildGridCells();
+            return true;
+        }
+
+        int oldSlot = srcRow * cols + srcCol;
+        int newSlot = targetRow * cols + targetCol;
+        if (oldSlot == newSlot) {
+            return false;
+        }
+        if ("ENCODER".equals(type)) {
+            String oldKey = key(srcRow, srcCol);
+            String newKey = key(targetRow, targetCol);
+            if (!encoderAnchors.remove(oldKey)) {
+                return false;
+            }
+            String label = encoderLabels.remove(oldKey);
+            encoderAnchors.add(newKey);
+            encoderLabels.put(newKey, label != null ? label : I18n.get("matrix.encoder.default_name"));
+            matrixService.moveButton(oldSlot, newSlot, targetRow, targetCol);
+            if (midiInputService != null) {
+                midiInputService.moveSlotBinding(oldSlot, newSlot);
+            }
+            rebuildGridCells();
+            return true;
+        }
+        if ("SOUND2LIGHT".equals(type)) {
+            String oldKey = key(srcRow, srcCol);
+            String newKey = key(targetRow, targetCol);
+            if (!sound2LightAnchors.remove(oldKey)) {
+                return false;
+            }
+            sound2LightAnchors.add(newKey);
+            if (midiInputService != null) {
+                midiInputService.moveSlotBinding(oldSlot, newSlot);
+            }
+            rebuildGridCells();
+            return true;
+        }
+        if ("BUTTON".equals(type)) {
+            boolean moved = matrixService.moveButton(oldSlot, newSlot, targetRow, targetCol);
+            if (moved && midiInputService != null) {
+                midiInputService.moveSlotBinding(oldSlot, newSlot);
+            }
+            rebuildGridCells();
+            return moved;
+        }
+        return false;
+    }
+
     private void installDropTarget(Node targetNode, int row, int col) {
         targetNode.setOnDragOver(e -> {
             Dragboard db = e.getDragboard();
+            if (db.hasContent(MOVE_CONTROL_FORMAT)) {
+                String payload = (String) db.getContent(MOVE_CONTROL_FORMAT);
+                if (canMoveControlTo(payload, row, col)) {
+                    e.acceptTransferModes(TransferMode.MOVE);
+                    if (!targetNode.getStyleClass().contains("matrix-slot-drag-hover")) {
+                        targetNode.getStyleClass().add("matrix-slot-drag-hover");
+                    }
+                }
+                e.consume();
+                return;
+            }
             if (db.hasContent(ProjectExplorerView.EXPLORER_ITEM_FORMAT) || db.hasString()) {
                 e.acceptTransferModes(TransferMode.COPY_OR_MOVE);
                 if (!targetNode.getStyleClass().contains("matrix-slot-drag-hover")) {
@@ -1037,6 +1170,13 @@ public class MatrixWorkspaceView extends SplitPane {
         targetNode.setOnDragDropped(e -> {
             targetNode.getStyleClass().remove("matrix-slot-drag-hover");
             Dragboard db = e.getDragboard();
+            if (db.hasContent(MOVE_CONTROL_FORMAT)) {
+                String payload = (String) db.getContent(MOVE_CONTROL_FORMAT);
+                boolean moved = moveMatrixControl(payload, row, col);
+                e.setDropCompleted(moved);
+                e.consume();
+                return;
+            }
             String draggedId = (String) (db.hasContent(ProjectExplorerView.EXPLORER_ITEM_FORMAT)
                     ? db.getContent(ProjectExplorerView.EXPLORER_ITEM_FORMAT)
                     : db.getString());

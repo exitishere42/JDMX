@@ -191,6 +191,41 @@ public class MidiInputService {
     }
 
     /**
+     * Überträgt ein MIDI-Binding inklusive Invertierung, Motor-Fader-Status und Control-Typ
+     * sauber von einem Matrix-Slot auf einen anderen (beim Verschieben per Strg+Drag).
+     *
+     * @param fromSlot bisheriger Slot-Index
+     * @param toSlot   neuer Slot-Index
+     */
+    public void moveSlotBinding(int fromSlot, int toSlot) {
+        if (fromSlot == toSlot) {
+            return;
+        }
+        MidiBinding binding = buttonToBinding.remove(fromSlot);
+        if (binding != null) {
+            bindingToButton.put(binding, toSlot);
+            buttonToBinding.put(toSlot, binding);
+        }
+        if (invertedButtons.remove(fromSlot)) {
+            invertedButtons.add(toSlot);
+        }
+        if (motorFaderSlots.remove(fromSlot)) {
+            motorFaderSlots.add(toSlot);
+        }
+        if (continuousControlSlots.remove(fromSlot)) {
+            continuousControlSlots.add(toSlot);
+        }
+        Integer lastMotor = lastSentMotorValue.remove(fromSlot);
+        if (lastMotor != null) {
+            lastSentMotorValue.put(toSlot, lastMotor);
+        }
+        Long lastTs = lastMidiInputTimestamp.remove(fromSlot);
+        if (lastTs != null) {
+            lastMidiInputTimestamp.put(toSlot, lastTs);
+        }
+    }
+
+    /**
      * Registriert einen Callback für kontinuierliche MIDI-CC-Werte ({@code 0..255}) auf Fadern/Encodern.
      *
      * @param listener Callback mit {@code (slotIndex, value0To255)}
@@ -322,6 +357,41 @@ public class MidiInputService {
         boolean next = !isButtonInverted(buttonIndex);
         setButtonInverted(buttonIndex, next);
         return next;
+    }
+
+    /**
+     * Stellt ein gespeichertes MIDI-Binding samt Invertierungsstatus für einen Slot wieder her.
+     *
+     * @param buttonIndex der Slot-/Button-Index
+     * @param binding     das wiederherzustellende {@link MidiBinding}
+     * @param inverted    {@code true}, wenn die MIDI-CC-Steuerung invertiert ist
+     */
+    public synchronized void restoreBinding(int buttonIndex, MidiBinding binding, boolean inverted) {
+        if (binding == null) {
+            return;
+        }
+        MidiBinding previousForButton = buttonToBinding.remove(buttonIndex);
+        if (previousForButton != null) {
+            bindingToButton.remove(previousForButton);
+        }
+        Integer previousForBinding = bindingToButton.remove(binding);
+        if (previousForBinding != null) {
+            buttonToBinding.remove(previousForBinding);
+        }
+        bindingToButton.put(binding, buttonIndex);
+        buttonToBinding.put(buttonIndex, binding);
+        setButtonInverted(buttonIndex, inverted);
+    }
+
+    /**
+     * Entfernt alle gelernten MIDI-Bindings und Invertierungs-Flags (z. B. vor dem Laden eines Projekts).
+     */
+    public synchronized void clearAllBindings() {
+        bindingToButton.clear();
+        buttonToBinding.clear();
+        invertedButtons.clear();
+        motorFaderSlots.clear();
+        lastSentMotorValue.clear();
     }
 
     /**

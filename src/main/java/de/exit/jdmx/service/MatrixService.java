@@ -121,6 +121,38 @@ public class MatrixService {
     }
 
     /**
+     * Verschiebt eine Button-Zuweisung von einem Slot auf einen anderen Slot (inkl. Ziel, Name, Farbe und Trigger-Modus).
+     *
+     * @param fromIndex bisheriger Slot-Index
+     * @param toIndex   neuer Slot-Index
+     * @param newRow    neue Zeile
+     * @param newCol    neue Spalte
+     * @return {@code true}, wenn verschoben wurde
+     */
+    public synchronized boolean moveButton(int fromIndex, int toIndex, int newRow, int newCol) {
+        if (fromIndex == toIndex || toIndex < 0 || toIndex >= grid.getTotalButtons()) {
+            return false;
+        }
+        MatrixButtonDefinition source = grid.getButton(fromIndex);
+        if (source == null || !source.isAssigned()) {
+            return false;
+        }
+        MatrixButtonDefinition moved = new MatrixButtonDefinition(
+                toIndex,
+                newRow,
+                newCol,
+                source.name(),
+                source.color(),
+                source.targetType(),
+                source.targetId(),
+                source.triggerMode()
+        );
+        grid.setButton(moved);
+        clearButton(fromIndex);
+        return true;
+    }
+
+    /**
      * Löst das Loslassen eines Buttons aus (Maus losgelassen oder MIDI Note Off).
      *
      * @param index der Index des Buttons

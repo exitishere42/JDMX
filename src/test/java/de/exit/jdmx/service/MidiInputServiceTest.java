@@ -198,4 +198,41 @@ class MidiInputServiceTest {
         Mockito.verify(matrixService, Mockito.never()).pressButton(Mockito.anyInt());
         Mockito.verify(matrixService, Mockito.never()).releaseButton(Mockito.anyInt());
     }
+
+    @Test
+    @DisplayName("restoreBinding und clearAllBindings stellen MIDI-Mappings und Invertierung korrekt wieder her bzw. löschen sie")
+    void testRestoreAndClearBindings() {
+        MidiInputService.MidiBinding binding = new MidiInputService.MidiBinding(true, 2, 14);
+        midiInputService.restoreBinding(7, binding, true);
+
+        assertThat(midiInputService.getBindingForButton(7)).contains(binding);
+        assertThat(midiInputService.isButtonInverted(7)).isTrue();
+
+        midiInputService.clearAllBindings();
+
+        assertThat(midiInputService.getBindingForButton(7)).isEmpty();
+        assertThat(midiInputService.isButtonInverted(7)).isFalse();
+    }
+
+    @Test
+    @DisplayName("moveSlotBinding überträgt Binding, Invertierung, Motor-Fader und Control-Typ auf den neuen Slot")
+    void testMoveSlotBinding() {
+        midiInputService.startLearn(5, b -> {});
+        midiInputService.processShortMessage(ShortMessage.CONTROL_CHANGE, 0, 10, 127);
+        midiInputService.toggleButtonInverted(5);
+        midiInputService.setMotorFaderEnabled(5, true);
+        midiInputService.setContinuousControlSlot(5, true);
+
+        midiInputService.moveSlotBinding(5, 12);
+
+        assertThat(midiInputService.isButtonInverted(5)).isFalse();
+        assertThat(midiInputService.isButtonInverted(12)).isTrue();
+        assertThat(midiInputService.isMotorFaderEnabled(5)).isFalse();
+        assertThat(midiInputService.isMotorFaderEnabled(12)).isTrue();
+
+        java.util.concurrent.atomic.AtomicInteger receivedSlot = new java.util.concurrent.atomic.AtomicInteger(-1);
+        midiInputService.setOnControlValueChanged((slot, val) -> receivedSlot.set(slot));
+        midiInputService.processShortMessage(ShortMessage.CONTROL_CHANGE, 0, 10, 64);
+        assertThat(receivedSlot.get()).isEqualTo(12);
+    }
 }
