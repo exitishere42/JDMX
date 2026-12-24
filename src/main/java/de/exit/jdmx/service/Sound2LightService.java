@@ -208,6 +208,10 @@ public class Sound2LightService {
      * @return aktuelle Stimmung
      */
     public ShowDirector.EnergyMood getCurrentMood() {
+        MusicFrame frame = engine.getCurrentMusicFrame();
+        if (frame != null) {
+            return ShowDirector.classifyMood(frame);
+        }
         return showDirector.getCurrentMood();
     }
 
