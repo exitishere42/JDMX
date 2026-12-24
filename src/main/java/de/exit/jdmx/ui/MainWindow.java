@@ -1050,12 +1050,18 @@ public class MainWindow extends StackPane {
         if (matrixWorkspaceView != null) {
             var s2l = matrixWorkspaceView.getSound2LightService();
             var locks = s2l.getLocks();
+            var th = s2l.getEnergyThresholds();
             sound2LightDto = new Sound2LightDataDto(
                     s2l.getSelectedAudioSource(),
                     locks.isColorLocked(),
                     locks.isMovementLocked(),
                     locks.isStrobeDisabled(),
-                    s2l.getInputGain()
+                    s2l.getInputGain(),
+                    th.quietMax(),
+                    th.kickMinPeak(),
+                    th.kickToMidRatio(),
+                    th.peakMinEnergy(),
+                    th.peakRelativeRatio()
             );
         }
 
@@ -1304,6 +1310,7 @@ public class MainWindow extends StackPane {
             s2l.getLocks().setMovementLocked(data.sound2Light().movementLocked());
             s2l.getLocks().setStrobeDisabled(data.sound2Light().strobeDisabled());
             s2l.setInputGain(data.sound2Light().getInputGainEffective());
+            s2l.setEnergyThresholds(data.sound2Light().getEnergyThresholdsEffective());
         }
 
         // 6b. Show-Timeline wiederherstellen (nach Szenen, damit Szenen-Clips verknüpft sind)

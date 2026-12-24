@@ -151,4 +151,37 @@ class Sound2LightServiceTest {
         service.setInputGain(12.0);
         assertThat(service.getInputGain()).isCloseTo(6.0, org.assertj.core.data.Offset.offset(1e-6));
     }
+
+    @Test
+    @DisplayName("EnergyThresholds werden begrenzt, an ShowDirector durchgereicht und sauber zurückgesetzt")
+    void testEnergyThresholdsClampingAndReset() {
+        Sound2LightService service = new Sound2LightService();
+        de.exit.sound2light.api.EnergyThresholds defaults = de.exit.sound2light.api.EnergyThresholds.defaults();
+        assertThat(service.getEnergyThresholds()).isEqualTo(defaults);
+
+        de.exit.sound2light.api.EnergyThresholds custom =
+                new de.exit.sound2light.api.EnergyThresholds(0.22, 0.35, 1.90, 0.65, 1.45);
+        service.setEnergyThresholds(custom);
+        assertThat(service.getEnergyThresholds().quietMax()).isCloseTo(0.22, org.assertj.core.data.Offset.offset(1e-6));
+        assertThat(service.getEnergyThresholds().kickMinPeak()).isCloseTo(0.35, org.assertj.core.data.Offset.offset(1e-6));
+        assertThat(service.getEnergyThresholds().kickToMidRatio()).isCloseTo(1.90, org.assertj.core.data.Offset.offset(1e-6));
+        assertThat(service.getEnergyThresholds().peakMinEnergy()).isCloseTo(0.65, org.assertj.core.data.Offset.offset(1e-6));
+        assertThat(service.getEnergyThresholds().peakRelativeRatio()).isCloseTo(1.45, org.assertj.core.data.Offset.offset(1e-6));
+
+        de.exit.sound2light.api.EnergyThresholds outOfRange =
+                new de.exit.sound2light.api.EnergyThresholds(0.01, 2.00, 0.50, 0.10, 5.00);
+        service.setEnergyThresholds(outOfRange);
+        assertThat(service.getEnergyThresholds().quietMax()).isCloseTo(0.05, org.assertj.core.data.Offset.offset(1e-6));
+        assertThat(service.getEnergyThresholds().kickMinPeak()).isCloseTo(0.70, org.assertj.core.data.Offset.offset(1e-6));
+        assertThat(service.getEnergyThresholds().kickToMidRatio()).isCloseTo(1.00, org.assertj.core.data.Offset.offset(1e-6));
+        assertThat(service.getEnergyThresholds().peakMinEnergy()).isCloseTo(0.30, org.assertj.core.data.Offset.offset(1e-6));
+        assertThat(service.getEnergyThresholds().peakRelativeRatio()).isCloseTo(2.00, org.assertj.core.data.Offset.offset(1e-6));
+
+        service.setEnergyThresholds(null);
+        assertThat(service.getEnergyThresholds()).isEqualTo(defaults);
+
+        service.setEnergyThresholds(custom);
+        service.resetEnergyThresholds();
+        assertThat(service.getEnergyThresholds()).isEqualTo(defaults);
+    }
 }

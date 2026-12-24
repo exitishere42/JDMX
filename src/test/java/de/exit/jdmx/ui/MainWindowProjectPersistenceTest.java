@@ -381,6 +381,7 @@ class MainWindowProjectPersistenceTest {
                 s2l.getLocks().setMovementLocked(false);
                 s2l.getLocks().setStrobeDisabled(true);
                 s2l.setInputGain(2.4);
+                s2l.setEnergyThresholds(new de.exit.sound2light.api.EnergyThresholds(0.24, 0.42, 2.10, 0.72, 1.55));
 
                 var explorer = window.getStageWorkspaceView().getExplorerService();
                 var group = new de.exit.jdmx.core.model.ExplorerItem(
@@ -405,6 +406,7 @@ class MainWindowProjectPersistenceTest {
                 s2l.getLocks().setColorLocked(false);
                 s2l.getLocks().setStrobeDisabled(false);
                 s2l.setInputGain(1.0);
+                s2l.resetEnergyThresholds();
 
                 ProjectData loaded = new ProjectStorageService().loadProject(projectFile);
                 window.applyProjectData(loaded);
@@ -414,6 +416,11 @@ class MainWindowProjectPersistenceTest {
                 assertThat(s2l.getLocks().isMovementLocked()).isFalse();
                 assertThat(s2l.getLocks().isStrobeDisabled()).isTrue();
                 assertThat(s2l.getInputGain()).isCloseTo(2.4, org.assertj.core.data.Offset.offset(1e-6));
+                assertThat(s2l.getEnergyThresholds().quietMax()).isCloseTo(0.24, org.assertj.core.data.Offset.offset(1e-6));
+                assertThat(s2l.getEnergyThresholds().kickMinPeak()).isCloseTo(0.42, org.assertj.core.data.Offset.offset(1e-6));
+                assertThat(s2l.getEnergyThresholds().kickToMidRatio()).isCloseTo(2.10, org.assertj.core.data.Offset.offset(1e-6));
+                assertThat(s2l.getEnergyThresholds().peakMinEnergy()).isCloseTo(0.72, org.assertj.core.data.Offset.offset(1e-6));
+                assertThat(s2l.getEnergyThresholds().peakRelativeRatio()).isCloseTo(1.55, org.assertj.core.data.Offset.offset(1e-6));
 
                 var restoredGroups = explorer.getItemsInFolder(de.exit.jdmx.service.ProjectExplorerService.FOLDER_GROUPS_ID);
                 assertThat(restoredGroups).hasSize(1);

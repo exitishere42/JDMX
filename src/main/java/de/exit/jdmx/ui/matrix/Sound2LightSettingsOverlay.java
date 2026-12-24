@@ -4,6 +4,7 @@ import de.exit.jdmx.core.model.ExplorerItem;
 import de.exit.jdmx.service.Sound2LightService;
 import de.exit.jdmx.ui.icon.LucideIcon;
 import de.exit.jdmx.ui.theme.StudioTheme;
+import de.exit.sound2light.api.EnergyThresholds;
 import de.exit.sound2light.api.EngineDiagnostics;
 import de.exit.sound2light.api.GroupProfile;
 import de.exit.sound2light.director.ShowDirector;
@@ -17,12 +18,14 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Slider;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
@@ -60,6 +63,13 @@ public class Sound2LightSettingsOverlay extends VBox {
 
         // 1. Header (exakt wie RenameItemDialog)
         HBox header = buildHeader(onClose);
+
+        // 1b. Tab-Leiste (Übersicht / Schwellwerte)
+        Button tabOverviewBtn = createTabButton("Übersicht", "audio-lines");
+        Button tabThresholdsBtn = createTabButton("Schwellwerte", "sliders");
+        HBox tabBar = new HBox(6, tabOverviewBtn, tabThresholdsBtn);
+        tabBar.setAlignment(Pos.CENTER_LEFT);
+        tabBar.setPadding(new Insets(0, 0, 2, 0));
 
         // 2. Audioquelle + Input-Gain
         VBox audioSection = new VBox(8);
@@ -153,6 +163,37 @@ public class Sound2LightSettingsOverlay extends VBox {
         // 7. Gerätegruppen (ohne schwarzes Viereck, mit echtem ?-Icon)
         VBox groupsSection = buildGroupsSection();
 
+        // Tab 1: Übersicht
+        VBox overviewTab = new VBox(12, audioSection, div1, liveSection, locksRow, div2, groupsSection);
+
+        // Tab 2: Schwellwerte
+        VBox thresholdsTab = buildThresholdsTab();
+        thresholdsTab.setVisible(false);
+        thresholdsTab.setManaged(false);
+
+        StackPane tabContent = new StackPane(overviewTab, thresholdsTab);
+        tabContent.setAlignment(Pos.TOP_LEFT);
+
+        Runnable selectOverview = () -> {
+            overviewTab.setVisible(true);
+            overviewTab.setManaged(true);
+            thresholdsTab.setVisible(false);
+            thresholdsTab.setManaged(false);
+            applyTabStyle(tabOverviewBtn, true);
+            applyTabStyle(tabThresholdsBtn, false);
+        };
+        Runnable selectThresholds = () -> {
+            overviewTab.setVisible(false);
+            overviewTab.setManaged(false);
+            thresholdsTab.setVisible(true);
+            thresholdsTab.setManaged(true);
+            applyTabStyle(tabOverviewBtn, false);
+            applyTabStyle(tabThresholdsBtn, true);
+        };
+        tabOverviewBtn.setOnAction(e -> selectOverview.run());
+        tabThresholdsBtn.setOnAction(e -> selectThresholds.run());
+        selectOverview.run();
+
         // 8. Footer
         HBox footer = new HBox(10);
         footer.setAlignment(Pos.CENTER_RIGHT);
@@ -174,7 +215,7 @@ public class Sound2LightSettingsOverlay extends VBox {
         btnClose.setOnAction(e -> close(onClose));
         footer.getChildren().addAll(btnResetOverrides, footerSpacer, btnClose);
 
-        getChildren().addAll(header, audioSection, div1, liveSection, locksRow, div2, groupsSection, footer);
+        getChildren().addAll(header, tabBar, createDivider(), tabContent, footer);
 
         addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.ESCAPE) {
@@ -254,6 +295,134 @@ public class Sound2LightSettingsOverlay extends VBox {
         header.getChildren().addAll(icon, title, spacer, btnClose);
         return header;
     }
+
+    private Button createTabButton(String text, String iconName) {
+        Button btn = new Button(text);
+        btn.setGraphic(new LucideIcon(iconName, 14, Color.web("#9CA3AF")));
+        btn.setGraphicTextGap(7);
+        btn.setPrefHeight(30);
+        btn.setPadding(new Insets(0, 12, 0, 12));
+        return btn;
+    }
+
+    private void applyTabStyle(Button btn, boolean active) {
+        if (active) {
+            btn.setStyle("-fx-background-color: #27272A; -fx-text-fill: #F9FAFB; -fx-font-size: 12px; -fx-font-weight: bold; "
+                    + "-fx-background-radius: 4; -fx-border-color: #38BDF8; -fx-border-radius: 4; -fx-border-width: 1; -fx-cursor: hand;");
+            if (btn.getGraphic() instanceof LucideIcon li) {
+                li.setColor(Color.web("#38BDF8"));
+            }
+        } else {
+            btn.setStyle("-fx-background-color: transparent; -fx-text-fill: #9CA3AF; -fx-font-size: 12px; -fx-font-weight: normal; "
+                    + "-fx-background-radius: 4; -fx-border-color: #27272A; -fx-border-radius: 4; -fx-border-width: 1; -fx-cursor: hand;");
+            if (btn.getGraphic() instanceof LucideIcon li) {
+                li.setColor(Color.web("#9CA3AF"));
+            }
+        }
+    }
+
+    private VBox buildThresholdsTab() {
+        EnergyThresholds initial = sound2LightService.getEnergyThresholds();
+        boolean[] updating = {false};
+
+        ThresholdRow quietRow = createThresholdRow("Quiet Max", 0.05, 0.40, initial.quietMax());
+        ThresholdRow kickMinRow = createThresholdRow("Kick Min Peak", 0.10, 0.70, initial.kickMinPeak());
+        ThresholdRow kickMidRow = createThresholdRow("Kick/Mid Ratio", 1.00, 3.00, initial.kickToMidRatio());
+        ThresholdRow peakMinRow = createThresholdRow("Peak Min Energy", 0.30, 0.90, initial.peakMinEnergy());
+        ThresholdRow peakRelRow = createThresholdRow("Peak Rel. Faktor", 1.05, 2.00, initial.peakRelativeRatio());
+
+        Runnable pushThresholds = () -> {
+            if (updating[0]) {
+                return;
+            }
+            EnergyThresholds next = new EnergyThresholds(
+                    round2(quietRow.slider().getValue()),
+                    round2(kickMinRow.slider().getValue()),
+                    round2(kickMidRow.slider().getValue()),
+                    round2(peakMinRow.slider().getValue()),
+                    round2(peakRelRow.slider().getValue())
+            );
+            sound2LightService.setEnergyThresholds(next);
+        };
+
+        for (ThresholdRow row : List.of(quietRow, kickMinRow, kickMidRow, peakMinRow, peakRelRow)) {
+            row.slider().valueProperty().addListener((obs, oldV, newV) -> {
+                double val = round2(newV.doubleValue());
+                row.valueLabel().setText(String.format(java.util.Locale.ROOT, "%.2f", val));
+                pushThresholds.run();
+            });
+        }
+
+        Button btnReset = new Button("Zurücksetzen");
+        btnReset.getStyleClass().add("settings-btn-secondary");
+        btnReset.setGraphic(new LucideIcon("rotate-ccw", 14, Color.web("#9CA3AF")));
+        btnReset.setPrefHeight(30);
+        btnReset.setOnAction(e -> {
+            updating[0] = true;
+            try {
+                sound2LightService.resetEnergyThresholds();
+                EnergyThresholds d = EnergyThresholds.defaults();
+                setRowValue(quietRow, d.quietMax());
+                setRowValue(kickMinRow, d.kickMinPeak());
+                setRowValue(kickMidRow, d.kickToMidRatio());
+                setRowValue(peakMinRow, d.peakMinEnergy());
+                setRowValue(peakRelRow, d.peakRelativeRatio());
+            } finally {
+                updating[0] = false;
+            }
+        });
+
+        HBox resetRow = new HBox(btnReset);
+        resetRow.setAlignment(Pos.CENTER_RIGHT);
+        resetRow.setPadding(new Insets(6, 0, 0, 0));
+
+        VBox card = new VBox(12,
+                quietRow.container(),
+                kickMinRow.container(),
+                kickMidRow.container(),
+                peakMinRow.container(),
+                peakRelRow.container()
+        );
+        card.setPadding(new Insets(12));
+        card.setStyle("-fx-background-color: #18181B; -fx-background-radius: 4; -fx-border-color: #27272A; -fx-border-radius: 4; -fx-border-width: 1;");
+
+        VBox root = new VBox(10, card, resetRow);
+        root.setPadding(new Insets(4, 0, 4, 0));
+        return root;
+    }
+
+    private static ThresholdRow createThresholdRow(String labelText, double min, double max, double value) {
+        Label title = new Label(labelText);
+        title.setMinWidth(130);
+        title.setStyle("-fx-text-fill: #E4E4E7; -fx-font-size: 12px; -fx-font-weight: bold;");
+
+        double clamped = Math.max(min, Math.min(max, round2(value)));
+        Slider slider = new Slider(min, max, clamped);
+        slider.setBlockIncrement(0.01);
+        slider.setSnapToTicks(false);
+        HBox.setHgrow(slider, Priority.ALWAYS);
+
+        Label valueLabel = new Label(String.format(java.util.Locale.ROOT, "%.2f", clamped));
+        valueLabel.setMinWidth(48);
+        valueLabel.setAlignment(Pos.CENTER_RIGHT);
+        valueLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #38BDF8; -fx-font-family: 'Consolas', 'Monospaced', monospace;");
+
+        HBox row = new HBox(12, title, slider, valueLabel);
+        row.setAlignment(Pos.CENTER_LEFT);
+        return new ThresholdRow(row, slider, valueLabel);
+    }
+
+    private static void setRowValue(ThresholdRow row, double value) {
+        double rounded = round2(value);
+        row.slider().setValue(rounded);
+        row.valueLabel().setText(String.format(java.util.Locale.ROOT, "%.2f", rounded));
+    }
+
+    private static double round2(double value) {
+        return Math.round(value * 100.0) / 100.0;
+    }
+
+    private record ThresholdRow(HBox container, Slider slider, Label valueLabel) {}
 
     private VBox buildGroupsSection() {
         VBox section = new VBox(8);

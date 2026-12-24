@@ -1,6 +1,7 @@
 package de.exit.jdmx.service;
 
 import de.exit.jdmx.core.model.FixtureInstance;
+import de.exit.sound2light.api.EnergyThresholds;
 import de.exit.sound2light.api.FixtureDescriptor;
 import de.exit.sound2light.api.FixtureOutput;
 import de.exit.sound2light.api.FixtureRole;
@@ -173,6 +174,48 @@ public class Sound2LightService {
      */
     public double getInputGain() {
         return engine.getInputGain();
+    }
+
+    /**
+     * Liefert die aktuellen {@link EnergyThresholds} des {@link ShowDirector}.
+     *
+     * @return aktuelle Schwellwerte
+     */
+    public EnergyThresholds getEnergyThresholds() {
+        EnergyThresholds current = showDirector.getEnergyThresholds();
+        return current != null ? current : EnergyThresholds.defaults();
+    }
+
+    /**
+     * Setzt die {@link EnergyThresholds} am {@link ShowDirector} und klemmt alle Werte auf ihre gültigen Bereiche.
+     * Bei {@code null} werden die Standardwerte ({@link EnergyThresholds#defaults()}) gesetzt.
+     *
+     * @param thresholds die neuen Schwellwerte
+     */
+    public void setEnergyThresholds(EnergyThresholds thresholds) {
+        if (thresholds == null) {
+            showDirector.setEnergyThresholds(EnergyThresholds.defaults());
+            return;
+        }
+        EnergyThresholds clamped = new EnergyThresholds(
+                clampThreshold(thresholds.quietMax(), 0.05, 0.40),
+                clampThreshold(thresholds.kickMinPeak(), 0.10, 0.70),
+                clampThreshold(thresholds.kickToMidRatio(), 1.00, 3.00),
+                clampThreshold(thresholds.peakMinEnergy(), 0.30, 0.90),
+                clampThreshold(thresholds.peakRelativeRatio(), 1.05, 2.00)
+        );
+        showDirector.setEnergyThresholds(clamped);
+    }
+
+    /**
+     * Setzt alle {@link EnergyThresholds} am {@link ShowDirector} auf die Standardwerte zurück.
+     */
+    public void resetEnergyThresholds() {
+        showDirector.setEnergyThresholds(EnergyThresholds.defaults());
+    }
+
+    private static double clampThreshold(double value, double min, double max) {
+        return Math.max(min, Math.min(max, Math.round(value * 100.0) / 100.0));
     }
 
     /**
