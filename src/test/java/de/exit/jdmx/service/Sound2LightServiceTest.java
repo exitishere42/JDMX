@@ -186,7 +186,7 @@ class Sound2LightServiceTest {
     }
 
     @Test
-    @DisplayName("Alle MovementPattern-Werte inkl. FAST_FIGURE_EIGHT, STAR_CROSS und BALLYHOO liefern gültige DMX-Werte über MotionRange")
+    @DisplayName("Alle MovementPattern-Werte liefern gültige DMX-Werte über MotionRange")
     void testAllMovementPatternsViaMotionRange() {
         for (de.exit.sound2light.api.MovementPattern pattern : de.exit.sound2light.api.MovementPattern.values()) {
             double pan = Sound2LightService.computePanTarget(pattern, 1.2, false);
