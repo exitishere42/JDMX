@@ -458,15 +458,35 @@ public class MatrixWorkspaceView extends SplitPane {
 
         padButton.setOnMousePressed(e -> {
             if (e.isPrimaryButtonDown()) {
-                pressSlotButton(def.index());
+                MatrixButtonDefinition current = matrixService.getGrid().getButton(def.index());
+                if (current != null && current.triggerMode() == de.exit.jdmx.core.model.MatrixTriggerMode.TOGGLE) {
+                    if (matrixService.isButtonActive(def.index())) {
+                        releaseSlotButton(def.index());
+                    } else {
+                        pressSlotButton(def.index());
+                    }
+                } else {
+                    pressSlotButton(def.index());
+                }
             }
         });
-        padButton.setOnMouseReleased(e -> releaseSlotButton(def.index()));
+        padButton.setOnMouseReleased(e -> {
+            MatrixButtonDefinition current = matrixService.getGrid().getButton(def.index());
+            if (current == null || current.triggerMode() != de.exit.jdmx.core.model.MatrixTriggerMode.TOGGLE) {
+                releaseSlotButton(def.index());
+            }
+        });
 
         padButton.setOnContextMenuRequested(e -> {
             if (padButton.getScene() != null && padButton.getScene().getWindow() != null) {
+                MatrixButtonDefinition current = matrixService.getGrid().getButton(def.index());
                 MatrixButtonContextMenu menu = new MatrixButtonContextMenu();
                 menu.setMode(MatrixButtonContextMenu.Mode.BUTTON);
+                menu.setToggleModeEnabled(current != null && current.triggerMode() == de.exit.jdmx.core.model.MatrixTriggerMode.TOGGLE);
+                menu.setOnToggleModeToggled(enabled ->
+                        matrixService.setTriggerMode(def.index(), enabled
+                                ? de.exit.jdmx.core.model.MatrixTriggerMode.TOGGLE
+                                : de.exit.jdmx.core.model.MatrixTriggerMode.FLASH));
                 menu.setFaderCreateEnabled(canCreateFaderAt(row, col));
                 menu.setOnCreateFaderRequested(() -> createFaderAtSlot(row, col, def.name()));
                 menu.setOnCreateEncoderRequested(() -> createEncoderAtSlot(row, col, def.name()));
@@ -822,7 +842,13 @@ public class MatrixWorkspaceView extends SplitPane {
                 refreshStyle.run();
                 e.consume();
             } else if (e.getButton() == javafx.scene.input.MouseButton.SECONDARY) {
-                showSound2LightOverlay();
+                if (card.getScene() != null && card.getScene().getWindow() != null) {
+                    MatrixButtonContextMenu menu = new MatrixButtonContextMenu();
+                    menu.setMode(MatrixButtonContextMenu.Mode.SOUND2LIGHT);
+                    menu.setOnSound2LightSettingsRequested(this::showSound2LightOverlay);
+                    menu.setOnDeleteRequested(() -> clearSound2LightAtSlot(row, col));
+                    menu.showMenu(card.getScene().getWindow(), e.getScreenX(), e.getScreenY());
+                }
                 e.consume();
             }
         });

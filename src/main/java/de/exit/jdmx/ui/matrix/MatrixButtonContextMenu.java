@@ -34,7 +34,8 @@ public class MatrixButtonContextMenu extends Popup {
     public enum Mode {
         EMPTY_SLOT,
         BUTTON,
-        FADER
+        FADER,
+        SOUND2LIGHT
     }
 
     private final VBox mainContainer;
@@ -42,6 +43,9 @@ public class MatrixButtonContextMenu extends Popup {
     private final Label faderText;
     private final HBox encoderRow;
     private final HBox sound2LightRow;
+    private final HBox sound2LightSettingsRow;
+    private final HBox toggleModeRow;
+    private final StackPane toggleIconHolder;
     private final Label encoderText;
     private final Region faderDivider;
     private final HBox midiRow;
@@ -62,6 +66,9 @@ public class MatrixButtonContextMenu extends Popup {
     private Runnable onCreateFaderRequested;
     private Runnable onCreateEncoderRequested;
     private Runnable onAddSound2LightRequested;
+    private Runnable onSound2LightSettingsRequested;
+    private java.util.function.Consumer<Boolean> onToggleModeToggled;
+    private boolean toggleModeEnabled = false;
     private Runnable onMidiLearnRequested;
     private Runnable onMidiInvertToggled;
     private java.util.function.Consumer<Boolean> onMotorFaderToggled;
@@ -159,6 +166,47 @@ public class MatrixButtonContextMenu extends Popup {
         faderDivider.setMaxHeight(1);
         faderDivider.setStyle("-fx-background-color: #2E2E2E;");
 
+        this.sound2LightSettingsRow = new HBox(10);
+        sound2LightSettingsRow.getStyleClass().add("timeline-context-item");
+        sound2LightSettingsRow.setAlignment(Pos.CENTER_LEFT);
+        sound2LightSettingsRow.setPadding(new Insets(7, 10, 7, 10));
+        LucideIcon s2lSettingsIcon = new LucideIcon("audio-lines", 14, Color.web("#38BDF8"));
+        Label s2lSettingsText = new Label(I18n.get("matrix.ctx.sound2light_settings"));
+        s2lSettingsText.getStyleClass().add("timeline-context-label");
+        sound2LightSettingsRow.getChildren().addAll(s2lSettingsIcon, s2lSettingsText);
+        sound2LightSettingsRow.setOnMouseEntered(e -> subPopup.hide());
+        sound2LightSettingsRow.setOnMouseClicked(e -> {
+            subPopup.hide();
+            hide();
+            if (onSound2LightSettingsRequested != null) {
+                onSound2LightSettingsRequested.run();
+            }
+            e.consume();
+        });
+
+        this.toggleModeRow = new HBox(10);
+        toggleModeRow.getStyleClass().add("timeline-context-item");
+        toggleModeRow.setAlignment(Pos.CENTER_LEFT);
+        toggleModeRow.setPadding(new Insets(7, 10, 7, 10));
+        this.toggleIconHolder = new StackPane();
+        toggleIconHolder.setMinSize(14, 14);
+        toggleIconHolder.setMaxSize(14, 14);
+        updateToggleModeIcon();
+        Label toggleText = new Label(I18n.get("matrix.ctx.toggle_mode"));
+        toggleText.getStyleClass().add("timeline-context-label");
+        toggleModeRow.getChildren().addAll(toggleIconHolder, toggleText);
+        toggleModeRow.setOnMouseEntered(e -> subPopup.hide());
+        toggleModeRow.setOnMouseClicked(e -> {
+            toggleModeEnabled = !toggleModeEnabled;
+            updateToggleModeIcon();
+            subPopup.hide();
+            hide();
+            if (onToggleModeToggled != null) {
+                onToggleModeToggled.accept(toggleModeEnabled);
+            }
+            e.consume();
+        });
+
         this.midiRow = new HBox(10);
         midiRow.getStyleClass().add("timeline-context-item");
         midiRow.setAlignment(Pos.CENTER_LEFT);
@@ -198,7 +246,7 @@ public class MatrixButtonContextMenu extends Popup {
             e.consume();
         });
 
-        mainContainer.getChildren().addAll(faderRow, encoderRow, sound2LightRow, faderDivider, midiRow, deleteDivider, deleteRow);
+        mainContainer.getChildren().addAll(faderRow, encoderRow, sound2LightRow, faderDivider, sound2LightSettingsRow, toggleModeRow, midiRow, deleteDivider, deleteRow);
         getContent().add(mainContainer);
 
         // 2. Zweites Dropdown rechts daneben (Eintrag: MIDI Learn)
@@ -416,8 +464,10 @@ public class MatrixButtonContextMenu extends Popup {
      */
     public void setMode(Mode mode) {
         boolean showFader = mode == Mode.EMPTY_SLOT || mode == Mode.BUTTON;
+        boolean showS2lSettings = mode == Mode.SOUND2LIGHT;
+        boolean showToggle = mode == Mode.BUTTON;
         boolean showMidi = mode == Mode.BUTTON || mode == Mode.FADER;
-        boolean showDelete = mode == Mode.BUTTON || mode == Mode.FADER;
+        boolean showDelete = mode == Mode.BUTTON || mode == Mode.FADER || mode == Mode.SOUND2LIGHT;
 
         faderText.setText(mode == Mode.BUTTON
                 ? I18n.get("matrix.ctx.convert_to_fader")
@@ -429,16 +479,22 @@ public class MatrixButtonContextMenu extends Popup {
         encoderRow.setManaged(showFader);
         sound2LightRow.setVisible(showFader);
         sound2LightRow.setManaged(showFader);
-        faderDivider.setVisible(showFader && showMidi);
-        faderDivider.setManaged(showFader && showMidi);
+        faderDivider.setVisible(showFader && (showMidi || showToggle));
+        faderDivider.setManaged(showFader && (showMidi || showToggle));
+
+        sound2LightSettingsRow.setVisible(showS2lSettings);
+        sound2LightSettingsRow.setManaged(showS2lSettings);
+
+        toggleModeRow.setVisible(showToggle);
+        toggleModeRow.setManaged(showToggle);
 
         midiRow.setVisible(showMidi);
         midiRow.setManaged(showMidi);
         boolean showInvert = mode == Mode.FADER;
         midiInvertRow.setVisible(showInvert);
         midiInvertRow.setManaged(showInvert);
-        deleteDivider.setVisible(showMidi && showDelete);
-        deleteDivider.setManaged(showMidi && showDelete);
+        deleteDivider.setVisible((showMidi || showS2lSettings) && showDelete);
+        deleteDivider.setManaged((showMidi || showS2lSettings) && showDelete);
 
         deleteRow.setVisible(showDelete);
         deleteRow.setManaged(showDelete);
@@ -446,6 +502,42 @@ public class MatrixButtonContextMenu extends Popup {
         boolean showMotor = mode == Mode.FADER;
         motorFaderRow.setVisible(showMotor);
         motorFaderRow.setManaged(showMotor);
+    }
+
+    private void updateToggleModeIcon() {
+        if (toggleModeEnabled) {
+            toggleIconHolder.getChildren().setAll(new LucideIcon("check", 14, Color.web("#10B981")));
+        } else {
+            toggleIconHolder.getChildren().setAll(new LucideIcon("circle", 13, Color.web("#9CA3AF")));
+        }
+    }
+
+    /**
+     * Setzt den aktuellen Toggle-Modus-Status für den Button-Kontextmenü-Eintrag.
+     *
+     * @param enabled {@code true}, wenn Toggle aktiv ist; {@code false} für Hold/Flash
+     */
+    public void setToggleModeEnabled(boolean enabled) {
+        this.toggleModeEnabled = enabled;
+        updateToggleModeIcon();
+    }
+
+    /**
+     * Setzt den Callback beim Umschalten des Toggle-Modus im Kontextmenü.
+     *
+     * @param callback Callback mit neuem Toggle-Zustand
+     */
+    public void setOnToggleModeToggled(java.util.function.Consumer<Boolean> callback) {
+        this.onToggleModeToggled = callback;
+    }
+
+    /**
+     * Setzt den Callback für „Sound2Light-Einstellungen“ im Kontextmenü.
+     *
+     * @param callback Aktion beim Klick auf „Sound2Light-Einstellungen“
+     */
+    public void setOnSound2LightSettingsRequested(Runnable callback) {
+        this.onSound2LightSettingsRequested = callback;
     }
 
     private void updateMotorFaderIcon() {
