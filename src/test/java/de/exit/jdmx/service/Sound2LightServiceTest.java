@@ -135,4 +135,20 @@ class Sound2LightServiceTest {
         dmx.clearBlackoutFlag();
         assertThat(dmx.isBlackoutActive()).isFalse();
     }
+
+    @Test
+    @DisplayName("Input-Gain wird korrekt auf 0.1 bis 6.0 begrenzt und an die Engine durchgereicht")
+    void testInputGainClamping() {
+        Sound2LightService service = new Sound2LightService();
+        assertThat(service.getInputGain()).isCloseTo(1.0, org.assertj.core.data.Offset.offset(1e-6));
+
+        service.setInputGain(1.8);
+        assertThat(service.getInputGain()).isCloseTo(1.8, org.assertj.core.data.Offset.offset(1e-6));
+
+        service.setInputGain(0.01);
+        assertThat(service.getInputGain()).isCloseTo(0.1, org.assertj.core.data.Offset.offset(1e-6));
+
+        service.setInputGain(12.0);
+        assertThat(service.getInputGain()).isCloseTo(6.0, org.assertj.core.data.Offset.offset(1e-6));
+    }
 }

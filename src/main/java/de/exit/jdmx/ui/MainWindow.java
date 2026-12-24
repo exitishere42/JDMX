@@ -1054,7 +1054,8 @@ public class MainWindow extends StackPane {
                     s2l.getSelectedAudioSource(),
                     locks.isColorLocked(),
                     locks.isMovementLocked(),
-                    locks.isStrobeDisabled()
+                    locks.isStrobeDisabled(),
+                    s2l.getInputGain()
             );
         }
 
@@ -1302,6 +1303,7 @@ public class MainWindow extends StackPane {
             s2l.getLocks().setColorLocked(data.sound2Light().colorLocked());
             s2l.getLocks().setMovementLocked(data.sound2Light().movementLocked());
             s2l.getLocks().setStrobeDisabled(data.sound2Light().strobeDisabled());
+            s2l.setInputGain(data.sound2Light().getInputGainEffective());
         }
 
         // 6b. Show-Timeline wiederherstellen (nach Szenen, damit Szenen-Clips verknüpft sind)

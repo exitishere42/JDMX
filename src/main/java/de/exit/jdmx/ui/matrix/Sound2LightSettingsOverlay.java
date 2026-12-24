@@ -61,8 +61,8 @@ public class Sound2LightSettingsOverlay extends VBox {
         // 1. Header (exakt wie RenameItemDialog)
         HBox header = buildHeader(onClose);
 
-        // 2. Audioquelle
-        VBox audioSection = new VBox(6);
+        // 2. Audioquelle + Input-Gain
+        VBox audioSection = new VBox(8);
         Label audioLabel = new Label("Audioquelle");
         audioLabel.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 12px; -fx-font-weight: bold;");
         ComboBox<String> audioBox = new ComboBox<>();
@@ -70,7 +70,29 @@ public class Sound2LightSettingsOverlay extends VBox {
         audioBox.getItems().setAll(sound2LightService.listAudioSources());
         audioBox.setValue(sound2LightService.getSelectedAudioSource());
         audioBox.setOnAction(e -> sound2LightService.setSelectedAudioSource(audioBox.getValue()));
-        audioSection.getChildren().addAll(audioLabel, audioBox);
+
+        Label gainTitle = new Label("Gain");
+        gainTitle.setMinWidth(42);
+        gainTitle.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 12px; -fx-font-weight: bold;");
+        javafx.scene.control.Slider gainSlider = new javafx.scene.control.Slider(0.1, 6.0, sound2LightService.getInputGain());
+        gainSlider.setBlockIncrement(0.1);
+        gainSlider.setMajorTickUnit(1.0);
+        gainSlider.setMinorTickCount(9);
+        gainSlider.setSnapToTicks(false);
+        HBox.setHgrow(gainSlider, Priority.ALWAYS);
+        Label gainValueLabel = new Label(String.format(java.util.Locale.ROOT, "%.1f×", sound2LightService.getInputGain()));
+        gainValueLabel.setMinWidth(44);
+        gainValueLabel.setAlignment(Pos.CENTER_RIGHT);
+        gainValueLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #38BDF8; -fx-font-family: 'Consolas', 'Monospaced', monospace;");
+        gainSlider.valueProperty().addListener((obs, oldV, newV) -> {
+            double snapped = Math.round(newV.doubleValue() * 10.0) / 10.0;
+            sound2LightService.setInputGain(snapped);
+            gainValueLabel.setText(String.format(java.util.Locale.ROOT, "%.1f×", snapped));
+        });
+        HBox gainRow = new HBox(10, gainTitle, gainSlider, gainValueLabel);
+        gainRow.setAlignment(Pos.CENTER_LEFT);
+
+        audioSection.getChildren().addAll(audioLabel, audioBox, gainRow);
 
         // 3. Divider
         Region div1 = createDivider();

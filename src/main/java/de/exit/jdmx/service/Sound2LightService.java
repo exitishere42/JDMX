@@ -157,6 +157,25 @@ public class Sound2LightService {
     }
 
     /**
+     * Setzt den Input-Gain (Vorverstärkung) der Sound2Light-Engine (geklemmt auf {@code 0.1..6.0}).
+     *
+     * @param gain Verstärkungsfaktor
+     */
+    public void setInputGain(double gain) {
+        double clamped = Math.max(0.1, Math.min(6.0, Math.round(gain * 10.0) / 10.0));
+        engine.setInputGain(clamped);
+    }
+
+    /**
+     * Liefert den aktuellen Input-Gain der Sound2Light-Engine.
+     *
+     * @return Verstärkungsfaktor ({@code 0.1..6.0})
+     */
+    public double getInputGain() {
+        return engine.getInputGain();
+    }
+
+    /**
      * Gibt zurück, ob aktuell ein Beat aktiv ist.
      *
      * @return {@code true}, wenn ein Beat aktiv ist

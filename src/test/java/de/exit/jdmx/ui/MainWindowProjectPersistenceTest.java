@@ -380,6 +380,7 @@ class MainWindowProjectPersistenceTest {
                 s2l.getLocks().setColorLocked(true);
                 s2l.getLocks().setMovementLocked(false);
                 s2l.getLocks().setStrobeDisabled(true);
+                s2l.setInputGain(2.4);
 
                 var explorer = window.getStageWorkspaceView().getExplorerService();
                 var group = new de.exit.jdmx.core.model.ExplorerItem(
@@ -403,6 +404,7 @@ class MainWindowProjectPersistenceTest {
                 s2l.setSelectedAudioSource("Standard");
                 s2l.getLocks().setColorLocked(false);
                 s2l.getLocks().setStrobeDisabled(false);
+                s2l.setInputGain(1.0);
 
                 ProjectData loaded = new ProjectStorageService().loadProject(projectFile);
                 window.applyProjectData(loaded);
@@ -411,6 +413,7 @@ class MainWindowProjectPersistenceTest {
                 assertThat(s2l.getLocks().isColorLocked()).isTrue();
                 assertThat(s2l.getLocks().isMovementLocked()).isFalse();
                 assertThat(s2l.getLocks().isStrobeDisabled()).isTrue();
+                assertThat(s2l.getInputGain()).isCloseTo(2.4, org.assertj.core.data.Offset.offset(1e-6));
 
                 var restoredGroups = explorer.getItemsInFolder(de.exit.jdmx.service.ProjectExplorerService.FOLDER_GROUPS_ID);
                 assertThat(restoredGroups).hasSize(1);
