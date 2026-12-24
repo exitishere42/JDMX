@@ -4,17 +4,18 @@ import de.exit.jdmx.core.model.ExplorerItem;
 import de.exit.jdmx.service.Sound2LightService;
 import de.exit.jdmx.ui.icon.LucideIcon;
 import de.exit.jdmx.ui.theme.StudioTheme;
+import de.exit.sound2light.api.EngineDiagnostics;
 import de.exit.sound2light.api.GroupProfile;
-import de.exit.sound2light.api.MusicFrame;
 import de.exit.sound2light.director.ShowDirector;
 import javafx.animation.AnimationTimer;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
@@ -24,6 +25,10 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.LinearGradient;
+import javafx.scene.paint.Stop;
+import javafx.scene.shape.Circle;
 import javafx.util.Duration;
 
 import java.util.List;
@@ -70,27 +75,34 @@ public class Sound2LightSettingsOverlay extends VBox {
         // 3. Divider
         Region div1 = createDivider();
 
-        // 4. Live-Analyse (Mood + Sub/Kick/Mid/High)
-        HBox moodRow = new HBox(8);
-        moodRow.setAlignment(Pos.CENTER_LEFT);
-        Label moodTitle = new Label("Stimmung");
-        moodTitle.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 12px; -fx-font-weight: bold;");
-        Region moodSpacer = new Region();
-        HBox.setHgrow(moodSpacer, Priority.ALWAYS);
-        Label moodValue = new Label("QUIET");
-        moodValue.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #38BDF8;");
-        moodRow.getChildren().addAll(moodTitle, moodSpacer, moodValue);
+        // 4. Live-Analyse (24-Band-Spektrum-Canvas + kompakte Diagnose-Zeile)
+        Label spectrumTitle = new Label("Spektrum");
+        spectrumTitle.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 12px; -fx-font-weight: bold;");
 
-        ProgressBar subBar = createMeterBar();
-        ProgressBar kickBar = createMeterBar();
-        ProgressBar midBar = createMeterBar();
-        ProgressBar highBar = createMeterBar();
-        VBox metersBox = new VBox(6,
-                createMeterRow("Sub", subBar),
-                createMeterRow("Kick", kickBar),
-                createMeterRow("Mid", midBar),
-                createMeterRow("High", highBar)
-        );
+        Canvas spectrumCanvas = new Canvas(676, 112);
+        VBox spectrumFrame = new VBox(spectrumCanvas);
+        spectrumFrame.setStyle("-fx-background-color: #121212; -fx-background-radius: 4; -fx-border-color: #27272A; -fx-border-radius: 4; -fx-border-width: 1;");
+        spectrumFrame.setPadding(new Insets(4));
+
+        Circle beatDot = new Circle(4.5, Color.web("#3F3F46"));
+        Label bpmBeatLabel = new Label("-- BPM · Beat 0/4");
+        bpmBeatLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #E4E4E7;");
+
+        Label statusLabel = new Label("QUIET");
+        statusLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #38BDF8;");
+
+        Region diagSpacer = new Region();
+        HBox.setHgrow(diagSpacer, Priority.ALWAYS);
+
+        Label bandsLabel = new Label("Sub 0.00  Kick 0.00  Mid 0.00  High 0.00  E 0.00");
+        bandsLabel.setStyle("-fx-font-size: 11px; -fx-font-family: 'Consolas', 'Monospaced', monospace; -fx-text-fill: #9CA3AF;");
+
+        HBox diagRow = new HBox(8, beatDot, bpmBeatLabel, new Label("·"), statusLabel, diagSpacer, bandsLabel);
+        diagRow.setAlignment(Pos.CENTER_LEFT);
+        diagRow.setPadding(new Insets(4, 8, 4, 8));
+        diagRow.setStyle("-fx-background-color: #18181B; -fx-background-radius: 4; -fx-border-color: #27272A; -fx-border-radius: 4; -fx-border-width: 1;");
+
+        VBox liveSection = new VBox(6, spectrumTitle, spectrumFrame, diagRow);
 
         // 5. Locks in einer sauberen horizontalen Leiste
         CheckBox lockColor = createStyledCheckBox("Farbe sperren", sound2LightService.getLocks().isColorLocked());
@@ -132,7 +144,7 @@ public class Sound2LightSettingsOverlay extends VBox {
         btnClose.setOnAction(e -> close(onClose));
         footer.getChildren().addAll(btnResetOverrides, footerSpacer, btnClose);
 
-        getChildren().addAll(header, audioSection, div1, moodRow, metersBox, locksRow, div2, groupsSection, footer);
+        getChildren().addAll(header, audioSection, div1, liveSection, locksRow, div2, groupsSection, footer);
 
         addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.ESCAPE) {
@@ -144,20 +156,36 @@ public class Sound2LightSettingsOverlay extends VBox {
         this.meterTimer = new AnimationTimer() {
             @Override
             public void handle(long now) {
-                MusicFrame frame = sound2LightService.getCurrentMusicFrame();
-                if (frame != null && sound2LightService.isEnabled()) {
-                    subBar.setProgress(clamp01(frame.subBassEnergy()));
-                    kickBar.setProgress(clamp01(frame.kickEnergy()));
-                    midBar.setProgress(clamp01(frame.midEnergy()));
-                    highBar.setProgress(clamp01(frame.highEnergy()));
+                EngineDiagnostics d = sound2LightService.getDiagnostics();
+                boolean active = sound2LightService.isEnabled() && d != null;
+                drawSpectrum(spectrumCanvas, active ? d.spectrumBands() : null, active && d.beatActive(), active && d.impactDetected());
+                if (active) {
+                    beatDot.setFill(d.beatActive() ? Color.web("#EF4444") : Color.web("#3F3F46"));
+                    String bpmTxt = d.bpm() > 0 ? Math.round(d.bpm()) + " BPM" : "-- BPM";
+                    bpmBeatLabel.setText(bpmTxt + " · Beat " + d.beatInBar() + "/4");
+
                     ShowDirector.EnergyMood mood = sound2LightService.getCurrentMood();
-                    moodValue.setText(mood != null ? mood.name() : "QUIET");
+                    String moodName = mood != null ? mood.name() : "QUIET";
+                    if (d.silent()) {
+                        statusLabel.setText("SILENT");
+                        statusLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #71717A;");
+                    } else if (d.impactDetected()) {
+                        statusLabel.setText("IMPACT · " + moodName);
+                        statusLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #EF4444;");
+                    } else {
+                        statusLabel.setText(moodName);
+                        statusLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #38BDF8;");
+                    }
+
+                    bandsLabel.setText(String.format(java.util.Locale.ROOT,
+                            "Sub %.2f  Kick %.2f  Mid %.2f  High %.2f  E %.2f",
+                            d.subBass(), d.kick(), d.mid(), d.high(), d.overallEnergy()));
                 } else {
-                    subBar.setProgress(0);
-                    kickBar.setProgress(0);
-                    midBar.setProgress(0);
-                    highBar.setProgress(0);
-                    moodValue.setText("QUIET");
+                    beatDot.setFill(Color.web("#3F3F46"));
+                    bpmBeatLabel.setText("-- BPM · Beat 0/4");
+                    statusLabel.setText("INAKTIV");
+                    statusLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #71717A;");
+                    bandsLabel.setText("Sub 0.00  Kick 0.00  Mid 0.00  High 0.00  E 0.00");
                 }
             }
         };
@@ -307,22 +335,41 @@ public class Sound2LightSettingsOverlay extends VBox {
         return cb;
     }
 
-    private static ProgressBar createMeterBar() {
-        ProgressBar bar = new ProgressBar(0);
-        bar.setMaxWidth(Double.MAX_VALUE);
-        bar.setPrefHeight(8);
-        bar.setStyle("-fx-accent: #38BDF8;");
-        HBox.setHgrow(bar, Priority.ALWAYS);
-        return bar;
-    }
+    private static void drawSpectrum(Canvas canvas, float[] bands, boolean beatActive, boolean impactDetected) {
+        GraphicsContext gc = canvas.getGraphicsContext2D();
+        double w = canvas.getWidth();
+        double h = canvas.getHeight();
+        gc.setFill(Color.web("#121212"));
+        gc.fillRect(0, 0, w, h);
 
-    private static HBox createMeterRow(String labelText, ProgressBar bar) {
-        Label lbl = new Label(labelText);
-        lbl.setMinWidth(42);
-        lbl.setStyle("-fx-font-size: 11px; -fx-text-fill: #9CA3AF;");
-        HBox row = new HBox(8, lbl, bar);
-        row.setAlignment(Pos.CENTER_LEFT);
-        return row;
+        // Dezente horizontale Rasterlinien
+        gc.setStroke(Color.web("#27272A", 0.55));
+        gc.setLineWidth(1);
+        for (int g = 1; g <= 3; g++) {
+            double gy = h - (h * g / 4.0);
+            gc.strokeLine(0, gy, w, gy);
+        }
+
+        int count = (bands != null && bands.length > 0) ? bands.length : 24;
+        double gap = 4.0;
+        double barW = (w - gap * (count - 1)) / count;
+        LinearGradient normalGrad = new LinearGradient(0, h, 0, 0, false, CycleMethod.NO_CYCLE,
+                new Stop(0.0, Color.web("#0284C7")),
+                new Stop(0.75, Color.web("#38BDF8")),
+                new Stop(1.0, Color.web("#7DD3FC")));
+        LinearGradient impactGrad = new LinearGradient(0, h, 0, 0, false, CycleMethod.NO_CYCLE,
+                new Stop(0.0, Color.web("#0284C7")),
+                new Stop(0.6, Color.web("#F59E0B")),
+                new Stop(1.0, Color.web("#EF4444")));
+
+        for (int i = 0; i < count; i++) {
+            double val = (bands != null && i < bands.length) ? clamp01(bands[i]) : 0.0;
+            double barH = Math.max(2.0, val * (h - 6.0));
+            double x = i * (barW + gap);
+            double y = h - barH;
+            gc.setFill(val > 0.02 ? (impactDetected || (beatActive && i < 6) ? impactGrad : normalGrad) : Color.web("#27272A"));
+            gc.fillRoundRect(x, y, barW, barH, 3, 3);
+        }
     }
 
     private void close(Runnable onClose) {

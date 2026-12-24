@@ -175,6 +175,15 @@ public class Sound2LightService {
     }
 
     /**
+     * Liefert die aktuellen Live-Diagnose- und 24-Band-Spektrumdaten der {@link Sound2LightEngine}.
+     *
+     * @return {@link de.exit.sound2light.api.EngineDiagnostics}
+     */
+    public de.exit.sound2light.api.EngineDiagnostics getDiagnostics() {
+        return engine.getDiagnostics();
+    }
+
+    /**
      * Liefert die aktuelle {@link ShowDirector.EnergyMood}.
      *
      * @return aktuelle Stimmung
