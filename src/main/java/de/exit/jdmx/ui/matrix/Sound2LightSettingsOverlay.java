@@ -121,10 +121,18 @@ public class Sound2LightSettingsOverlay extends VBox {
 
         HBox diagRow = new HBox(8, beatDot, bpmBeatLabel, new Label("·"), statusLabel, diagSpacer, bandsLabel);
         diagRow.setAlignment(Pos.CENTER_LEFT);
-        diagRow.setPadding(new Insets(4, 8, 4, 8));
-        diagRow.setStyle("-fx-background-color: #18181B; -fx-background-radius: 4; -fx-border-color: #27272A; -fx-border-radius: 4; -fx-border-width: 1;");
+        diagRow.setPadding(new Insets(4, 8, 2, 8));
 
-        VBox liveSection = new VBox(6, spectrumTitle, spectrumFrame, diagRow);
+        Label subBeatLabel = new Label("Sub-Beat: LOW (0.0/s)");
+        subBeatLabel.setStyle("-fx-font-size: 11px; -fx-font-family: 'Consolas', 'Monospaced', monospace; -fx-text-fill: #9CA3AF;");
+        HBox subBeatRow = new HBox(8, subBeatLabel);
+        subBeatRow.setAlignment(Pos.CENTER_LEFT);
+        subBeatRow.setPadding(new Insets(0, 8, 4, 8));
+
+        VBox diagBox = new VBox(2, diagRow, subBeatRow);
+        diagBox.setStyle("-fx-background-color: #18181B; -fx-background-radius: 4; -fx-border-color: #27272A; -fx-border-radius: 4; -fx-border-width: 1;");
+
+        VBox liveSection = new VBox(6, spectrumTitle, spectrumFrame, diagBox);
 
         // 5. Locks in einer sauberen horizontalen Leiste
         CheckBox lockColor = createStyledCheckBox("Farbe sperren", sound2LightService.getLocks().isColorLocked());
@@ -188,6 +196,14 @@ public class Sound2LightSettingsOverlay extends VBox {
 
                     ShowDirector.EnergyMood mood = sound2LightService.getCurrentMood();
                     String moodName = mood != null ? mood.name() : "QUIET";
+                    String moodColor = switch (mood != null ? mood : ShowDirector.EnergyMood.QUIET) {
+                        case QUIET -> "#71717A";
+                        case VOCAL_SYNTH -> "#A78BFA";
+                        case KICK_BASS -> "#38BDF8";
+                        case BUILD_UP -> "#F59E0B";
+                        case GROOVE -> "#10B981";
+                        case PEAK -> "#EF4444";
+                    };
                     if (d.silent()) {
                         statusLabel.setText("SILENT");
                         statusLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #71717A;");
@@ -196,18 +212,22 @@ public class Sound2LightSettingsOverlay extends VBox {
                         statusLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #EF4444;");
                     } else {
                         statusLabel.setText(moodName);
-                        statusLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #38BDF8;");
+                        statusLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: " + moodColor + ";");
                     }
 
                     bandsLabel.setText(String.format(java.util.Locale.ROOT,
                             "Sub %.2f  Kick %.2f  Mid %.2f  High %.2f  E %.2f",
                             d.subBass(), d.kick(), d.mid(), d.high(), d.overallEnergy()));
+                    String subBeatName = d.subBeatRate() != null ? d.subBeatRate().name() : "LOW";
+                    subBeatLabel.setText(String.format(java.util.Locale.ROOT,
+                            "Sub-Beat: %s (%.1f/s)", subBeatName, d.onsetDensity()));
                 } else {
                     beatDot.setFill(Color.web("#3F3F46"));
                     bpmBeatLabel.setText("-- BPM · Beat 0/4");
                     statusLabel.setText("INAKTIV");
                     statusLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #71717A;");
                     bandsLabel.setText("Sub 0.00  Kick 0.00  Mid 0.00  High 0.00  E 0.00");
+                    subBeatLabel.setText("Sub-Beat: LOW (0.0/s)");
                 }
             }
         };
