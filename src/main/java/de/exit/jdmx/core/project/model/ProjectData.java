@@ -21,6 +21,7 @@ import java.util.List;
  * @param matrixButtons Liste der konfigurierten Buttons in der Button Matrix
  * @param timeline      Zustand der Show-Timeline (Songs, Tracks, Szenen-Clips, Raster)
  * @param masterBpm     Globales Master-Tempo in BPM (optional, Standard 120)
+ * @param sound2Light   Einstellungen der Sound2Light-Engine (Audioquelle und Locks, optional)
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ProjectData(
@@ -35,12 +36,20 @@ public record ProjectData(
         SettingsDataDto settings,
         List<MatrixButtonDataDto> matrixButtons,
         TimelineDataDto timeline,
-        Integer masterBpm
+        Integer masterBpm,
+        Sound2LightDataDto sound2Light
 ) {
     /**
      * Aktuelle Formatversion für neue Projektdateien.
      */
     public static final String CURRENT_VERSION = "1.0";
+
+    /**
+     * Überladener Konstruktor für Abwärtskompatibilität (ohne explizite Sound2Light-Einstellungen).
+     */
+    public ProjectData(String version, String projectName, String savedAt, List<UniverseDataDto> universes, List<FixtureDataDto> fixtures, List<GroupDataDto> groups, List<SceneDataDto> scenes, List<ChaserDataDto> chasers, SettingsDataDto settings, List<MatrixButtonDataDto> matrixButtons, TimelineDataDto timeline, Integer masterBpm) {
+        this(version, projectName, savedAt, universes, fixtures, groups, scenes, chasers, settings, matrixButtons, timeline, masterBpm, null);
+    }
 
     /**
      * Überladener Konstruktor für Abwärtskompatibilität (ohne explizites Master-Tempo).

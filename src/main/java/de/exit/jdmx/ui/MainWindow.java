@@ -15,6 +15,7 @@ import de.exit.jdmx.core.project.model.ChaserStepDto;
 import de.exit.jdmx.core.project.model.FixtureDataDto;
 import de.exit.jdmx.core.project.model.GroupDataDto;
 import de.exit.jdmx.core.project.model.ProjectData;
+import de.exit.jdmx.core.project.model.Sound2LightDataDto;
 import de.exit.jdmx.core.project.model.SceneDataDto;
 import de.exit.jdmx.core.project.model.SettingsDataDto;
 import de.exit.jdmx.core.project.model.TimelineDataDto;
@@ -855,7 +856,19 @@ public class MainWindow extends StackPane {
         List<GroupDataDto> groupDtos = new ArrayList<>();
         if (stageWorkspaceView != null) {
             for (ExplorerItem groupItem : stageWorkspaceView.getExplorerService().getItemsInFolder(ProjectExplorerService.FOLDER_GROUPS_ID)) {
-                groupDtos.add(new GroupDataDto(groupItem.getId(), groupItem.getName(), groupItem.getMemberFixtureIds()));
+                de.exit.sound2light.api.GroupProfile gp = groupItem.getSound2LightProfile();
+                groupDtos.add(new GroupDataDto(
+                        groupItem.getId(),
+                        groupItem.getName(),
+                        groupItem.getMemberFixtureIds(),
+                        groupItem.isSound2LightEnabled(),
+                        gp.colorRole().name(),
+                        gp.dimmerMode().name(),
+                        gp.invertPan(),
+                        gp.invertTilt(),
+                        gp.phaseOffsetDeg(),
+                        gp.allowStrobe()
+                ));
             }
         }
 
@@ -1033,6 +1046,18 @@ public class MainWindow extends StackPane {
         TimelineDataDto timelineDto = showTimelineWorkspaceView != null
                 ? showTimelineWorkspaceView.getTimelineService().toProjectDto()
                 : TimelineDataDto.empty();
+        Sound2LightDataDto sound2LightDto = null;
+        if (matrixWorkspaceView != null) {
+            var s2l = matrixWorkspaceView.getSound2LightService();
+            var locks = s2l.getLocks();
+            sound2LightDto = new Sound2LightDataDto(
+                    s2l.getSelectedAudioSource(),
+                    locks.isColorLocked(),
+                    locks.isMovementLocked(),
+                    locks.isStrobeDisabled()
+            );
+        }
+
         return new ProjectData(
                 ProjectData.CURRENT_VERSION,
                 name,
@@ -1045,7 +1070,8 @@ public class MainWindow extends StackPane {
                 settingsDto,
                 matrixButtonDtos,
                 timelineDto,
-                tempoService.getMasterBpm()
+                tempoService.getMasterBpm(),
+                sound2LightDto
         );
     }
 
@@ -1146,6 +1172,8 @@ public class MainWindow extends StackPane {
                 if (gDto.fixtureIds() != null) {
                     group.setMemberFixtureIds(gDto.fixtureIds());
                 }
+                group.setSound2LightEnabled(gDto.isSound2LightEnabledEffective());
+                group.setSound2LightProfile(gDto.toGroupProfile());
                 explorer.addItemToFolder(ProjectExplorerService.FOLDER_GROUPS_ID, group);
             }
         }
@@ -1265,6 +1293,15 @@ public class MainWindow extends StackPane {
             if (matrixWorkspaceView != null) {
                 matrixWorkspaceView.restoreControls(restoredFaders, restoredEncoders, restoredSound2Lights);
             }
+        }
+
+        // 6c. Sound2Light-Engine-Einstellungen wiederherstellen (Audioquelle + Locks)
+        if (matrixWorkspaceView != null && data.sound2Light() != null) {
+            var s2l = matrixWorkspaceView.getSound2LightService();
+            s2l.setSelectedAudioSource(data.sound2Light().audioSource());
+            s2l.getLocks().setColorLocked(data.sound2Light().colorLocked());
+            s2l.getLocks().setMovementLocked(data.sound2Light().movementLocked());
+            s2l.getLocks().setStrobeDisabled(data.sound2Light().strobeDisabled());
         }
 
         // 6b. Show-Timeline wiederherstellen (nach Szenen, damit Szenen-Clips verknüpft sind)

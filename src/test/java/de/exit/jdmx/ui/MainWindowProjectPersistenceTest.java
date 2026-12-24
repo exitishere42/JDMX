@@ -364,4 +364,74 @@ class MainWindowProjectPersistenceTest {
             throw new AssertionError(failure.get());
         }
     }
+
+    @Test
+    @DisplayName("Persistiert und stellt Sound2Light-Engine-Einstellungen sowie Device-Group-Profile wieder her")
+    void shouldPersistAndRestoreSound2LightSettingsAndGroupProfiles(@TempDir Path tempDir) throws Exception {
+        CountDownLatch testLatch = new CountDownLatch(1);
+        File projectFile = tempDir.resolve("s2l_settings_test.jdmx").toFile();
+        java.util.concurrent.atomic.AtomicReference<Throwable> failure = new java.util.concurrent.atomic.AtomicReference<>();
+
+        Platform.runLater(() -> {
+            try {
+                MainWindow window = new MainWindow(new ShortcutService(), new DmxService());
+                var s2l = window.getMatrixWorkspaceView().getSound2LightService();
+                s2l.setSelectedAudioSource("Line-In");
+                s2l.getLocks().setColorLocked(true);
+                s2l.getLocks().setMovementLocked(false);
+                s2l.getLocks().setStrobeDisabled(true);
+
+                var explorer = window.getStageWorkspaceView().getExplorerService();
+                var group = new de.exit.jdmx.core.model.ExplorerItem(
+                        "grp-s2l", "Schenkel Links", de.exit.jdmx.core.model.ExplorerItemType.GROUP,
+                        false, "layers", javafx.scene.paint.Color.web("#34D399"));
+                group.setSound2LightEnabled(false);
+                group.setSound2LightProfile(new de.exit.sound2light.api.GroupProfile(
+                        de.exit.sound2light.api.GroupProfile.ColorRole.ACCENT,
+                        de.exit.sound2light.api.GroupProfile.DimmerMode.BEAT_PULSE,
+                        true,
+                        false,
+                        180.0,
+                        false
+                ));
+                explorer.addItemToFolder(de.exit.jdmx.service.ProjectExplorerService.FOLDER_GROUPS_ID, group);
+
+                ProjectData data = window.buildCurrentProjectData();
+                new ProjectStorageService().saveProject(data, projectFile);
+
+                window.resetProjectState();
+                s2l.setSelectedAudioSource("Standard");
+                s2l.getLocks().setColorLocked(false);
+                s2l.getLocks().setStrobeDisabled(false);
+
+                ProjectData loaded = new ProjectStorageService().loadProject(projectFile);
+                window.applyProjectData(loaded);
+
+                assertThat(s2l.getSelectedAudioSource()).isEqualTo("Line-In");
+                assertThat(s2l.getLocks().isColorLocked()).isTrue();
+                assertThat(s2l.getLocks().isMovementLocked()).isFalse();
+                assertThat(s2l.getLocks().isStrobeDisabled()).isTrue();
+
+                var restoredGroups = explorer.getItemsInFolder(de.exit.jdmx.service.ProjectExplorerService.FOLDER_GROUPS_ID);
+                assertThat(restoredGroups).hasSize(1);
+                var rg = restoredGroups.get(0);
+                assertThat(rg.isSound2LightEnabled()).isFalse();
+                assertThat(rg.getSound2LightProfile().colorRole()).isEqualTo(de.exit.sound2light.api.GroupProfile.ColorRole.ACCENT);
+                assertThat(rg.getSound2LightProfile().dimmerMode()).isEqualTo(de.exit.sound2light.api.GroupProfile.DimmerMode.BEAT_PULSE);
+                assertThat(rg.getSound2LightProfile().invertPan()).isTrue();
+                assertThat(rg.getSound2LightProfile().invertTilt()).isFalse();
+                assertThat(rg.getSound2LightProfile().phaseOffsetDeg()).isEqualTo(180.0);
+                assertThat(rg.getSound2LightProfile().allowStrobe()).isFalse();
+            } catch (Throwable t) {
+                failure.set(t);
+            } finally {
+                testLatch.countDown();
+            }
+        });
+
+        assertThat(testLatch.await(5, TimeUnit.SECONDS)).isTrue();
+        if (failure.get() != null) {
+            throw new AssertionError(failure.get());
+        }
+    }
 }
