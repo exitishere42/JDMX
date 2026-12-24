@@ -346,6 +346,12 @@ public class LucideIcon extends StackPane {
             case "help-circle", "help", "question" ->
                 // Lucide help-circle
                 "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3 M12 17h.01";
+            case "toggle-left" ->
+                // Lucide toggle-left
+                "M8 6h8a6 6 0 0 1 0 12H8A6 6 0 0 1 8 6z M8 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z";
+            case "toggle-right" ->
+                // Lucide toggle-right
+                "M8 6h8a6 6 0 0 1 0 12H8A6 6 0 0 1 8 6z M16 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z";
             case "alert-triangle", "alert", "warning" ->
                 // Lucide alert-triangle
                 "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z M12 9v4 M12 17h.01";

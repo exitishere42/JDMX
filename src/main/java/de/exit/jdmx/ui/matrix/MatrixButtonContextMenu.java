@@ -170,7 +170,7 @@ public class MatrixButtonContextMenu extends Popup {
         sound2LightSettingsRow.getStyleClass().add("timeline-context-item");
         sound2LightSettingsRow.setAlignment(Pos.CENTER_LEFT);
         sound2LightSettingsRow.setPadding(new Insets(7, 10, 7, 10));
-        LucideIcon s2lSettingsIcon = new LucideIcon("audio-lines", 14, Color.web("#38BDF8"));
+        LucideIcon s2lSettingsIcon = new LucideIcon("settings", 14, Color.web("#38BDF8"));
         Label s2lSettingsText = new Label(I18n.get("matrix.ctx.sound2light_settings"));
         s2lSettingsText.getStyleClass().add("timeline-context-label");
         sound2LightSettingsRow.getChildren().addAll(s2lSettingsIcon, s2lSettingsText);
@@ -506,9 +506,9 @@ public class MatrixButtonContextMenu extends Popup {
 
     private void updateToggleModeIcon() {
         if (toggleModeEnabled) {
-            toggleIconHolder.getChildren().setAll(new LucideIcon("check", 14, Color.web("#10B981")));
+            toggleIconHolder.getChildren().setAll(new LucideIcon("toggle-right", 14, Color.web("#10B981")));
         } else {
-            toggleIconHolder.getChildren().setAll(new LucideIcon("circle", 13, Color.web("#9CA3AF")));
+            toggleIconHolder.getChildren().setAll(new LucideIcon("toggle-left", 14, Color.web("#9CA3AF")));
         }
     }
 
@@ -542,9 +542,9 @@ public class MatrixButtonContextMenu extends Popup {
 
     private void updateMotorFaderIcon() {
         if (motorFaderEnabled) {
-            motorIconHolder.getChildren().setAll(new LucideIcon("check", 14, Color.web("#10B981")));
+            motorIconHolder.getChildren().setAll(new LucideIcon("toggle-right", 14, Color.web("#10B981")));
         } else {
-            motorIconHolder.getChildren().setAll(new LucideIcon("circle", 13, Color.web("#9CA3AF")));
+            motorIconHolder.getChildren().setAll(new LucideIcon("toggle-left", 14, Color.web("#9CA3AF")));
         }
     }
 

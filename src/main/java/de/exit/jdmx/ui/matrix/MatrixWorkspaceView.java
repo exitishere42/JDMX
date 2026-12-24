@@ -458,16 +458,7 @@ public class MatrixWorkspaceView extends SplitPane {
 
         padButton.setOnMousePressed(e -> {
             if (e.isPrimaryButtonDown()) {
-                MatrixButtonDefinition current = matrixService.getGrid().getButton(def.index());
-                if (current != null && current.triggerMode() == de.exit.jdmx.core.model.MatrixTriggerMode.TOGGLE) {
-                    if (matrixService.isButtonActive(def.index())) {
-                        releaseSlotButton(def.index());
-                    } else {
-                        pressSlotButton(def.index());
-                    }
-                } else {
-                    pressSlotButton(def.index());
-                }
+                pressSlotButton(def.index());
             }
         });
         padButton.setOnMouseReleased(e -> {
